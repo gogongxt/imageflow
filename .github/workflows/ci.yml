@@ -38,15 +38,18 @@ jobs:
           npm test
       - name: Verify the default Compose sandbox
         env:
-          IMGROOST_IMAGE: imgroost:ci
+          IMAGEFLOW_IMAGE: imageflow:ci
         run: |
-          docker build -t imgroost:ci .
+          docker build -t imageflow:ci .
           sudo install -d -m 700 -o 10001 -g 10001 data
-          openssl rand -hex 24 | docker compose run --rm -T imgroost setup --password-stdin > /dev/null
           docker compose up --wait --wait-timeout 60
-          curl -fsS http://127.0.0.1:61022/api/session | jq -e '.authenticated == false'
+          base=http://127.0.0.1:61022
+          curl -fsS "$base/api/session" | jq -e '.setupRequired and (.authenticated == false)'
+          code=$(docker compose exec -T imageflow /imageflow setup-code)
+          jq -cn --arg setupCode "$code" --arg password "$(openssl rand -hex 24)" '{setupCode:$setupCode,user:"ci",password:$password}' | curl -fsS -H 'Content-Type: application/json' --data-binary @- "$base/api/setup" | jq -e '.ok'
+          curl -fsS "$base/api/session" | jq -e '.setupRequired == false and .authenticated == false'
           docker compose down
-          docker compose run --rm -T imgroost doctor
+          docker compose run --rm -T imageflow doctor
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -80,9 +83,9 @@ jobs:
         run: |
           for arch in amd64 arm64; do
             docker buildx build --platform "linux/$arch" --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" --provenance=false --output "type=docker,dest=$RUNNER_TEMP/$arch.tar" -t "$IMAGE:$VERSION" .
-            gzip -c "$RUNNER_TEMP/$arch.tar" > "dist/imgroost-docker-$arch.tar.gz"
+            gzip -c "$RUNNER_TEMP/$arch.tar" > "dist/imageflow-docker-$arch.tar.gz"
           done
-          docker load -i dist/imgroost-docker-amd64.tar.gz
+          docker load -i dist/imageflow-docker-amd64.tar.gz
           test "$(docker run --rm "$IMAGE:$VERSION" version)" = "$VERSION"
           cp compose.yaml dist/
           (cd dist && sha256sum *.tar.gz compose.yaml > SHA256SUMS)
@@ -116,5 +119,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          printf 'Image: `%s@%s`\n\n[Deployment instructions](https://github.com/%s/blob/%s/README.md) · [Changes](https://github.com/%s/blob/%s/CHANGELOG.md)\n\nUse `imgroost-docker-ARCH.tar.gz` with `docker load` for offline installation.\n' "$IMAGE" '${{ steps.image.outputs.digest }}' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release.md"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "ImgRoost $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release.md" dist/*.tar.gz dist/compose.yaml dist/SHA256SUMS*
+          printf 'Image: `%s@%s`\n\n[Deployment instructions](https://github.com/%s/blob/%s/README.md) · [Changes](https://github.com/%s/blob/%s/CHANGELOG.md)\n\nUse `imageflow-docker-ARCH.tar.gz` with `docker load` for offline installation.\n' "$IMAGE" '${{ steps.image.outputs.digest }}' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "ImageFlow $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release.md" dist/*.tar.gz dist/compose.yaml dist/SHA256SUMS*

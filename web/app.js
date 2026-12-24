@@ -1,5 +1,218 @@
 "use strict";
 const $ = (selector, root = document) => root.querySelector(selector);
+// The same catalogue supplies text nodes, accessible labels and dynamic messages.
+const messages = {
+    // Navigation and common controls
+    nav: ["主要导航", "Main navigation"],
+    upload: ["上传", "Upload"],
+    gallery: ["图库", "Gallery"],
+    trash: ["回收站", "Trash"],
+    security: ["安全", "Security"],
+    light: ["切换浅色模式", "Switch to light mode"],
+    dark: ["切换深色模式", "Switch to dark mode"],
+    signOut: ["退出登录", "Sign out"],
+    connecting: ["正在连接…", "Connecting…"],
+    loading: ["正在加载…", "Loading…"],
+    retry: ["重试", "Try again"],
+    error: ["请求失败，请稍后重试", "Request failed. Please try again."],
+    requestError: ["请求失败 ({0})", "Request failed ({0})"],
+    close: ["关闭", "Close"],
+    cancel: ["取消", "Cancel"],
+    confirm: ["确定", "Confirm"],
+    next: ["下一步", "Next"],
+    back: ["上一步", "Back"],
+    docs: ["使用文档 ↗", "Docs ↗"],
+    source: ["源代码 ↗", "Source ↗"],
+    // Sign in and first run
+    poster: ["你的个人图床", "Your image library"],
+    tagline: ["批量上传，随手转格式，用链接分享图片。", "Upload in batches, convert images and share a link."],
+    welcome: ["欢迎回来", "Welcome back"],
+    signInInfo: ["登录 ImageFlow，管理你的图片。", "Sign in to manage your images."],
+    user: ["用户名", "Username"],
+    enterUser: ["请输入用户名", "Enter your username"],
+    password: ["密码", "Password"],
+    enterPassword: ["请输入密码", "Enter your password"],
+    code: ["动态验证码或一次性恢复码", "Authenticator or recovery code"],
+    remember: ["在此设备上信任 24 小时", "Trust this device for 24 hours"],
+    signIn: ["登录", "Sign in"],
+    verifyLogin: ["验证并登录", "Verify and sign in"],
+    setup: ["首次设置", "Setup"],
+    steps: ["首次设置进度", "Setup progress"],
+    createAccount: ["创建账户", "Account"],
+    totp: ["两步验证", "Two-factor authentication"],
+    welcomeSetup: ["开始使用 ImageFlow", "Set up ImageFlow"],
+    setupInfo: ["在服务器上运行以下命令，获取 15 分钟内有效的一次性设置码。", "Run this command on the server to get a one-time setup code. It expires in 15 minutes."],
+    copyCommand: ["复制设置命令", "Copy setup command"],
+    setupCode: ["设置码", "Setup code"],
+    pasteCode: ["粘贴服务器生成的设置码", "Paste the code from your server"],
+    newUser: ["输入登录用户名", "Choose a username"],
+    length: ["12–512 字节", "12–512 bytes"],
+    confirmPassword: ["确认密码", "Confirm password"],
+    repeatPassword: ["再次输入密码", "Re-enter"],
+    moreSecurity: ["为账户多加一道保护", "Protect your account"],
+    chooseInfo: ["启用两步验证后，在新设备登录时还需输入验证器生成的动态码。也可以稍后在「安全」中开启。", "Require a code from your authenticator app when signing in on a new device. You can also set this up later in Security."],
+    recommend: ["设置两步验证（推荐）", "Set up 2FA (recommended)"],
+    skip: ["暂不开启，完成设置", "Finish without 2FA"],
+    bind: ["绑定验证器", "Connect an authenticator"],
+    bindInfo: ["用验证器应用扫描二维码，或手动输入下方密钥。", "Scan the QR code with your authenticator app or enter the key below manually."],
+    finish: ["验证并完成设置", "Verify and finish"],
+    userRule: ["用户名最多 64 字节，首尾不能有空格。", "Use up to 64 bytes for your username, with no leading or trailing spaces."],
+    passwordRule: ["密码长度应为 12–512 字节。建议使用至少 12 个字符。", "Your password must be 12–512 bytes. We recommend at least 12 characters."],
+    mismatch: ["两次输入的密码不一致。", "Passwords do not match."],
+    noChange: ["请修改用户名或输入新密码。", "Change your username or enter a new password."],
+    requiredCode: ["请输入设置码。", "Enter your setup code."],
+    qr: ["验证器二维码", "Authenticator QR code"],
+    copyKey: ["复制密钥", "Copy setup key"],
+    otp: ["6 位动态验证码", "6-digit authenticator code"],
+    saveCodes: ["保存一次性恢复码", "Save your recovery codes"],
+    recoveryInfo: ["两步验证已开启。无法使用验证器时，可用任一恢复码登录，每个仅限一次。恢复码只显示一次，请存放在安全的地方。", "Two-factor authentication is on. If you lose access to your authenticator, use one of these codes to sign in. Each works once. Save them somewhere safe now — they won’t be shown again."],
+    copyAll: ["全部复制", "Copy all"],
+    download: ["下载文本", "Download"],
+    saved: ["我已保存恢复码", "I’ve saved my codes"],
+    signOutQuestion: ["退出登录？", "Sign out?"],
+    signOutInfo: ["将结束当前会话，未完成的上传会中断。", "This ends your session and interrupts any uploads still in progress."],
+    // Uploads and clipboard
+    uploadImages: ["上传图片", "Upload images"],
+    limit: ["单张不超过 {0}", "Up to {0} per image"],
+    drop: ["拖放图片到这里", "Drop images here"],
+    paste: ["支持批量上传，也可以直接粘贴", "Select multiple files or paste images"],
+    choose: ["选择图片", "Choose images"],
+    format: ["输出格式", "Format"],
+    original: ["原图", "Original"],
+    quality: ["画质", "Quality"],
+    privacy: ["持有直链的任何人都能查看图片。原图保留位置等元数据。", "Anyone with a link can view the image. Original files retain metadata, including location."],
+    history: ["上传记录", "Uploads"],
+    clear: ["清除已完成", "Clear finished"],
+    emptyQueue: ["上传后，可在这里复制链接或 Markdown", "Copy links or Markdown here after uploading."],
+    processing: ["处理中…", "Processing…"],
+    progress: ["上传中 {0}%", "Uploading {0}%"],
+    interrupted: ["连接中断，请重新上传", "Connection lost. Please upload again."],
+    uploadFailed: ["上传失败 ({0})", "Upload failed ({0})"],
+    queued: ["等待上传 · {0}", "Queued · {0}"],
+    tooLarge: ["超过单张上限 {0}", "Exceeds the {0} limit"],
+    notImage: ["请选择图片文件", "Choose an image file."],
+    uploading: ["上传中…", "Uploading…"],
+    uploaded: ["上传完成 · {0}", "Uploaded · {0}"],
+    preview: ["预览 {0}", "Preview {0}"],
+    copyLink: ["复制链接", "Copy link"],
+    markdown: ["Markdown", "Markdown"],
+    copied: ["已复制到剪贴板", "Copied to clipboard"],
+    selected: ["已选中，请使用系统复制功能", "Text selected. Use your device’s copy command."],
+    content: ["复制内容", "Text to copy"],
+    copyManually: ["手动复制", "Copy manually"],
+    copy: ["复制", "Copy"],
+    copyInfo: ["浏览器不允许自动复制，请选中内容后手动复制。", "Clipboard access is unavailable. Select and copy the text manually."],
+    copyHelp: ["请使用系统复制快捷键或长按复制", "Use the copy shortcut or press and hold to copy."],
+    copyDone: ["已复制", "Copied"],
+    // Gallery and trash
+    month: ["按月筛选", "Month"],
+    allMonths: ["全部月份", "All months"],
+    count: ["共 {0} 张图片", "{0} images"],
+    single: ["共 1 张图片", "1 image"],
+    emptyMonth: ["该月份没有图片", "No images this month"],
+    emptyTrash: ["回收站是空的", "Trash is empty"],
+    emptyGallery: ["图库里还没有图片", "Your gallery is empty"],
+    prev: ["上一页", "Previous"],
+    nextPage: ["下一页", "Next"],
+    prevImage: ["上一张", "Previous image"],
+    nextImage: ["下一张", "Next image"],
+    restore: ["恢复", "Restore"],
+    purge: ["永久删除", "Delete permanently"],
+    move: ["移入回收站", "Move to trash"],
+    restoreImage: ["恢复图片", "Restore image"],
+    trashInfo: ["原链接将失效，可在回收站中恢复。", "The link will stop working. You can restore this image from Trash."],
+    restoreInfo: ["恢复后原链接将可再次访问。", "The original link will work again."],
+    purgeInfo: ["此操作无法撤销。", "This cannot be undone."],
+    question: ["{0}？", "{0}?"],
+    imageAction: ["「{0}」{1}", "“{0}” — {1}"],
+    trashed: ["移入回收站成功", "Image moved to trash"],
+    restored: ["恢复图片成功", "Image restored"],
+    purged: ["永久删除成功", "Image permanently deleted"],
+    // Security and devices
+    accountSecurity: ["账户与安全", "Account security"],
+    account: ["登录账户", "Account"],
+    accountNote: ["修改用户名或密码后，其他会话和受信任设备将全部撤销。", "Changing your username or password ends all other sessions and revokes trusted devices."],
+    edit: ["修改账户", "Edit account"],
+    enabled: ["已开启", "Enabled"],
+    disabled: ["未开启", "Not enabled"],
+    factorOn: ["在新设备登录时需要验证器动态码或一次性恢复码。", "New devices require an authenticator code or a single-use recovery code."],
+    factorOff: ["除了登录密码，再使用验证器动态码保护账户。", "Add a code from an authenticator app to protect your account."],
+    turnOff: ["关闭两步验证", "Disable 2FA"],
+    turnOn: ["开启两步验证", "Enable 2FA"],
+    devices: ["会话与设备", "Sessions & devices"],
+    revokeAll: ["全部撤销", "Revoke all"],
+    deviceInfo: ["撤销会话将退出对应登录；撤销设备后，下次登录需重新验证。", "Revoking a session signs it out. A revoked device must verify again at the next sign-in."],
+    rotation: ["保存后，其他会话和受信任设备将全部撤销。", "Saving ends all other sessions and revokes all trusted devices."],
+    newPassword: ["新密码（留空则不修改）", "New password (leave blank to keep yours)"],
+    confirmNew: ["确认新密码", "Confirm new password"],
+    currentPassword: ["当前密码", "Current password"],
+    save: ["保存修改", "Save changes"],
+    updated: ["账户已更新", "Account updated"],
+    enable: ["验证并开启", "Verify and enable"],
+    bindShort: ["请用验证器应用扫描二维码或输入密钥。", "Scan the QR code or enter the key in your authenticator app."],
+    disableQuestion: ["关闭两步验证？", "Disable two-factor authentication?"],
+    disableInfo: ["此后只需密码即可登录，现有恢复码将失效。", "Only a password will be required. Existing recovery codes will stop working."],
+    disable: ["确认关闭", "Disable 2FA"],
+    disabledDone: ["两步验证已关闭", "Two-factor authentication disabled"],
+    verifyIdentity: ["请先验证身份，再使用验证器应用绑定账户。", "Confirm your password to connect an authenticator app."],
+    noDevices: ["没有活跃会话或受信任设备", "No active sessions or trusted devices"],
+    trusted: ["受信任设备", "Trusted device"],
+    session: ["登录会话", "Session"],
+    current: [" · 当前", " · Current"],
+    expiry: ["{0} · {1} 到期", "{0} · Expires {1}"],
+    revoke: ["撤销", "Revoke"],
+    revokeDevice: ["撤销受信任设备？", "Revoke trusted device?"],
+    revokeSession: ["撤销登录会话？", "Revoke session?"],
+    endCurrent: ["将退出当前登录。", "You will be signed out of this session."],
+    revokeAllQuestion: ["撤销所有会话和设备？", "Revoke all sessions and devices?"],
+    revokeAllInfo: ["包括当前会话在内的所有登录都将退出，所有设备需重新验证。", "All sessions, including this one, will be signed out. Every device must verify again."],
+    loginPassword: ["登录密码", "Password"],
+    secondStep: ["两步验证", "2FA"],
+};
+function initialLocale() {
+    try {
+        const saved = localStorage.getItem('language');
+        if (saved === 'zh-CN' || saved === 'en')
+            return saved;
+    }
+    catch { /* Storage may be blocked. */ }
+    return /^zh(?:-|$)/i.test(navigator.language) ? 'zh-CN' : 'en';
+}
+let locale = initialLocale();
+function t(key, ...values) {
+    const text = messages[key][locale === 'zh-CN' ? 0 : 1];
+    return text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)]));
+}
+// Keep values on their own nodes: filenames, secrets and server errors are never translated.
+const params = new WeakMap();
+function translated(node, key, ...values) {
+    node.dataset.i18n = key;
+    if (values.length)
+        params.set(node, values);
+    node.textContent = t(key, ...values);
+    return node;
+}
+const language = $('#language');
+function renderLocale() {
+    document.documentElement.lang = locale;
+    language.textContent = locale === 'zh-CN' ? 'EN' : '中文';
+    language.ariaLabel = language.title = locale === 'zh-CN' ? '切换到英语 (EN)' : 'Switch to Chinese (中文)';
+    for (const node of document.querySelectorAll('[data-i18n], [data-label], [data-title], [data-placeholder], [data-alt]')) {
+        const { i18n, label, title, placeholder, alt } = node.dataset;
+        const values = params.get(node) ?? [];
+        if (i18n)
+            node.textContent = t(i18n, ...values);
+        if (label)
+            node.ariaLabel = t(label, ...values);
+        if (title)
+            node.title = t(title);
+        if (placeholder)
+            node.setAttribute('placeholder', t(placeholder));
+        if (alt)
+            node.setAttribute('alt', t(alt));
+    }
+}
+renderLocale();
 function el(tag, cls = '', text = '') {
     const node = document.createElement(tag);
     if (cls)
@@ -20,7 +233,9 @@ function icon(name) {
     return svg;
 }
 function button(text, click, glyph = '', cls = '') {
-    const node = el('button', cls, text);
+    const node = el('button', cls);
+    if (text)
+        node.append(translated(el('span'), text));
     node.type = 'button';
     node.onclick = click;
     if (glyph)
@@ -34,16 +249,16 @@ function size(bytes) {
     return Number((bytes / unit).toFixed(1)) + (unit === 1024 ? ' KB' : ' MB');
 }
 function date(seconds, time = false) {
-    return new Date(seconds * 1000).toLocaleString('zh-CN', {
+    return new Date(seconds * 1000).toLocaleString(locale, {
         dateStyle: 'long', timeStyle: time ? 'short' : undefined,
     });
 }
 function errorText(err) {
-    return err instanceof Error ? err.message : '请求失败，请稍后重试';
+    return err instanceof Error ? err.message : t('error');
 }
 function retry(node, err, callback) {
     const message = el('div', 'placeholder', errorText(err));
-    message.append(button('重试', callback, 'undo'));
+    message.append(button('retry', callback, 'undo'));
     node.replaceChildren(message);
 }
 let noticeTimer = 0;
@@ -61,7 +276,7 @@ const theme = $('#theme');
 function setTheme(dark) {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     theme.replaceChildren(icon(dark ? 'sun' : 'moon'));
-    theme.ariaLabel = theme.title = dark ? '切换浅色模式' : '切换深色模式';
+    theme.ariaLabel = theme.title = dark ? t('light') : t('dark');
 }
 let preference = null;
 try {
@@ -80,11 +295,13 @@ theme.onclick = () => {
 // Keep the session and all private data in memory only.
 let session;
 async function api(path, body) {
-    const init = { cache: 'no-store', mode: 'same-origin' };
+    const headers = new Headers({ 'Accept-Language': locale });
+    const init = { cache: 'no-store', mode: 'same-origin', headers };
     if (body) {
         init.method = 'POST';
-        init.headers = { 'Content-Type': 'application/json',
-            ...(path === 'login' ? {} : { 'X-CSRF-Token': session.csrf }) };
+        headers.set('Content-Type', 'application/json');
+        if (!['login', 'setup', 'setup/totp'].includes(path))
+            headers.set('X-CSRF-Token', session.csrf);
         init.body = JSON.stringify(body);
     }
     const response = await fetch('/api/' + path, init);
@@ -92,7 +309,7 @@ async function api(path, body) {
         if (response.status === 401 && session?.authenticated && path !== 'session')
             checkSession();
         const data = await response.json().catch(() => null);
-        throw new Error(data?.error || `请求失败 (${response.status})`);
+        throw new Error(data?.error || t('requestError', response.status));
     }
     return response.json();
 }
@@ -112,32 +329,47 @@ function fieldError(form, text = '') {
     alert.hidden = !text;
     alert.textContent = text;
 }
+const setup = $('#setup');
+const recovery = $('#recovery');
+const toggleTotp = $('#toggle-totp');
 async function start() {
     try {
         session = await api('session');
-        $('#loading').hidden = true;
-        $('#version').textContent = session.version;
-        $('#auth').hidden = session.authenticated;
-        for (const control of document.querySelectorAll('#nav, #account, #logout')) {
-            control.hidden = !session.authenticated;
-        }
-        if (session.authenticated) {
-            login.reset();
-            $('#account').textContent = session.user;
-            $('#limit').textContent = `单张不超过 ${size(session.maxBytes)}`;
-            $('#factor').textContent = `两步验证${session.totp ? '已开启' : '未开启'}`;
-            navigate();
-        }
-        else {
-            $('#trust').hidden = !session.totp;
-            $('input', login).focus();
-        }
     }
     catch (err) {
-        if (!$('#auth').hidden)
-            fieldError(login, errorText(err));
-        else
-            retry($('#loading'), err, start);
+        // A preceding write may already have succeeded. Retry only the session read.
+        for (const node of document.querySelectorAll('#nav, #account, #logout, main > section'))
+            node.hidden = true;
+        $('#loading').hidden = false;
+        retry($('#loading'), err, start);
+        return;
+    }
+    $('#loading').hidden = true;
+    $('#version').textContent = session.version;
+    $('#auth').hidden = session.authenticated;
+    login.hidden = session.setupRequired || session.authenticated;
+    setup.hidden = !session.setupRequired;
+    for (const control of document.querySelectorAll('#nav, #account, #logout')) {
+        control.hidden = !session.authenticated;
+    }
+    if (session.authenticated) {
+        login.reset();
+        $('#account').textContent = $('#username').textContent = session.user;
+        translated($('#limit'), 'limit', size(session.maxBytes));
+        translated($('#factor'), session.totp ? 'enabled' : 'disabled');
+        translated($('#factor-info'), session.totp ? 'factorOn' : 'factorOff');
+        translated(toggleTotp, session.totp ? 'turnOff' : 'turnOn');
+        toggleTotp.className = session.totp ? 'danger' : 'primary';
+        navigate();
+    }
+    else {
+        view = '';
+        for (const node of document.querySelectorAll('#home, #library, #security'))
+            node.hidden = true;
+        $('#trust').hidden = !session.totp;
+        document.title = (session.setupRequired ? t('setup') : t('signIn')) + ' · ImageFlow';
+        if (!session.setupRequired && !matchMedia('(pointer: coarse)').matches)
+            $('input', login).focus();
     }
 }
 login.onsubmit = async (event) => {
@@ -158,7 +390,7 @@ login.onsubmit = async (event) => {
             const code = $('#otp input');
             code.required = true;
             code.focus();
-            submit.textContent = '验证并登录';
+            translated(submit, 'verifyLogin');
         }
         else
             await start();
@@ -170,6 +402,146 @@ login.onsubmit = async (event) => {
         submit.disabled = false;
     }
 };
+// Account rules are measured in UTF-8 bytes, not UTF-16 code units.
+function validateAccount(fields, editing = false) {
+    const user = String(fields.get('user'));
+    const password = String(fields.get(editing ? 'newPassword' : 'password'));
+    const bytes = (value) => new TextEncoder().encode(value).length;
+    if (!user || user.trim() !== user || bytes(user) > 64) {
+        throw new Error(t('userRule'));
+    }
+    if ((!editing || password) && (bytes(password) < 12 || bytes(password) > 512)) {
+        throw new Error(t('passwordRule'));
+    }
+    if (password !== fields.get('confirmPassword'))
+        throw new Error(t('mismatch'));
+    if (editing && !password && user === session.user)
+        throw new Error(t('noChange'));
+    return { user, password };
+}
+// Sensitive text stays in this tab until the user explicitly copies or saves it.
+async function copyBlock(node, text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        toast(t('copied'));
+    }
+    catch {
+        window.getSelection()?.selectAllChildren(node);
+        toast(t('selected'));
+    }
+}
+function enrollmentFields(data) {
+    const wrapper = el('div', 'enrollment');
+    const qr = el('img');
+    qr.dataset.alt = 'qr';
+    qr.alt = t('qr');
+    qr.src = data.qr;
+    const manual = el('div', 'command');
+    const secret = el('code', 'secret', data.secret);
+    const copyKey = button('', () => copyBlock(secret, data.secret), 'copy', 'quiet square');
+    copyKey.dataset.label = copyKey.dataset.title = 'copyKey';
+    copyKey.ariaLabel = copyKey.title = t('copyKey');
+    manual.append(secret, copyKey);
+    const label = input('code', '');
+    label.prepend(translated(el('span'), 'otp'));
+    const code = $('input', label);
+    code.autocomplete = 'one-time-code';
+    code.inputMode = 'numeric';
+    code.pattern = '[0-9]{6}';
+    code.maxLength = 6;
+    code.placeholder = '000000';
+    wrapper.append(qr, manual, label);
+    return wrapper;
+}
+function showRecovery(codes) {
+    const block = $('#recovery-codes');
+    block.replaceChildren(...codes.map(code => el('code', '', code)));
+    const text = codes.join('\n');
+    $('#copy-recovery').onclick = () => copyBlock(block, text);
+    $('#download-recovery').onclick = () => {
+        const link = el('a');
+        link.href = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/plain;charset=utf-8' }));
+        link.download = 'ImageFlow-recovery.txt';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+    recovery.showModal();
+}
+recovery.oncancel = event => event.preventDefault();
+$('#recovery-done').onclick = () => {
+    recovery.close();
+    $('#recovery-codes').replaceChildren();
+    $('#copy-recovery').onclick = $('#download-recovery').onclick = null;
+    (view === 'security' ? toggleTotp : $('#choose')).focus();
+};
+// The first step is local. Only the explicit skip or verify action creates an account.
+let setupStage = 'credentials';
+let enrollment = '';
+const setupBusy = (value) => {
+    for (const btn of setup.querySelectorAll('button'))
+        btn.disabled = value;
+};
+function setupStep(step, data) {
+    setupStage = step;
+    fieldError(setup);
+    const first = step === 'credentials';
+    $('#credentials').hidden = !first;
+    $('#setup-choice').hidden = step !== 'choice';
+    $('#setup-verify').hidden = step !== 'verify';
+    $('#setup-back').hidden = first;
+    $('.steps [aria-current]').removeAttribute('aria-current');
+    $(first ? '.steps li:first-child' : '.steps li:last-child').setAttribute('aria-current', 'step');
+    $('#setup-enrollment').replaceChildren(...(data ? [enrollmentFields(data)] : []));
+    enrollment = data?.enrollment ?? '';
+    $(first ? '#credentials input' : step === 'choice' ? '#setup-choice h2' : '#setup-verify h2').focus();
+}
+$('#copy-command').onclick = () => {
+    const command = $('.command code', setup);
+    copyBlock(command, command.textContent);
+};
+$('#setup-back').onclick = () => setupStep(setupStage === 'verify' ? 'choice' : 'credentials');
+$('#setup-enable').onclick = () => configure('enroll');
+$('#setup-skip').onclick = () => configure('skip');
+setup.onsubmit = event => {
+    event.preventDefault();
+    if (setupStage !== 'choice')
+        configure(setupStage === 'verify' ? 'verify' : 'next');
+};
+async function configure(action) {
+    if ($('#setup-next').disabled)
+        return;
+    setupBusy(true);
+    fieldError(setup);
+    try {
+        const fields = new FormData(setup);
+        const { user, password } = validateAccount(fields);
+        const setupCode = String(fields.get('setupCode')).trim();
+        if (!setupCode)
+            throw new Error(t('requiredCode'));
+        if (action === 'next')
+            return setupStep('choice');
+        if (action === 'enroll') {
+            const data = await api('setup/totp', { setupCode, user });
+            return setupStep('verify', data);
+        }
+        const result = await api('setup', { setupCode, user, password,
+            ...(action === 'verify' ? { enrollment, code: fields.get('code') } : {}),
+        });
+        setup.reset();
+        $('#setup-enrollment').replaceChildren();
+        enrollment = '';
+        history.replaceState(null, '', '/');
+        if (result.recovery?.length)
+            showRecovery(result.recovery);
+        await start();
+    }
+    catch (err) {
+        fieldError(setup, errorText(err));
+    }
+    finally {
+        setupBusy(false);
+    }
+}
 // Native modal dialogs keep keyboard focus inside the active interaction.
 const modal = $('#prompt');
 const confirmForm = $('#confirm');
@@ -224,19 +596,19 @@ modal.onclose = () => {
     $('#fields').replaceChildren();
     confirmForm.onsubmit = null;
 };
-function displayValue(text, token = false) {
-    const value = input('value', token ? 'API 令牌' : '复制内容');
+function displayValue(text) {
+    const value = input('value', t('content'));
     const field = $('input', value);
     field.readOnly = true;
     field.value = text;
-    ask({ title: token ? '令牌已创建' : '手动复制', action: '复制', fields: [value],
-        message: token ? '此令牌仅显示一次，请立即复制并妥善保管。' : '浏览器不允许自动复制，请选中内容后手动复制。',
+    ask({ title: t('copyManually'), action: t('copy'), fields: [value],
+        message: t('copyInfo'),
         run: async () => {
             field.select();
             if (!navigator.clipboard)
-                throw new Error('请使用系统复制快捷键或长按复制');
+                throw new Error(t('copyHelp'));
             await navigator.clipboard.writeText(text);
-            toast('已复制');
+            toast(t('copyDone'));
         },
     });
     field.select();
@@ -244,7 +616,7 @@ function displayValue(text, token = false) {
 async function copy(text) {
     try {
         await navigator.clipboard.writeText(text);
-        toast('已复制到剪贴板');
+        toast(t('copied'));
     }
     catch {
         displayValue(text);
@@ -253,11 +625,11 @@ async function copy(text) {
 function copyActions(image) {
     const url = new URL(image.url, session.publicURL || location.origin).href;
     const alt = image.name.replace(/[\r\n]/g, ' ').replace(/[\\[\]<>]/g, '\\$&');
-    return [button('复制链接', () => copy(url), 'chain'),
-        button('Markdown', () => copy(`![${alt}](<${url}>)`), 'code')];
+    return [button('copyLink', () => copy(url), 'chain'),
+        button('markdown', () => copy(`![${alt}](<${url}>)`), 'code')];
 }
 $('#logout').onclick = () => ask({
-    title: '退出登录？', message: '将结束当前会话，未完成的上传会中断。', action: '退出登录',
+    title: t('signOutQuestion'), message: t('signOutInfo'), action: t('signOut'),
     run: async () => { await api('logout', {}); location.replace('/'); },
 });
 // Browser back/forward restores the selected page without retaining stale results.
@@ -280,17 +652,15 @@ function navigate() {
     for (const link of document.querySelectorAll('nav a')) {
         if (link.hash === '#' + view) {
             link.setAttribute('aria-current', 'page');
-            document.title = link.textContent + ' · ImgRoost';
+            document.title = link.textContent + ' · ImageFlow';
         }
         else
             link.removeAttribute('aria-current');
     }
     if (library)
         loadImages(/^\d{1,8}$/.test(page) ? Math.max(1, Number(page)) : 1);
-    if (view === 'security') {
-        loadTokens();
+    if (view === 'security')
         loadDevices();
-    }
     window.scrollTo(0, 0);
 }
 function go(hash) {
@@ -327,7 +697,7 @@ picker.onchange = () => {
     enqueue([...picker.files]);
     picker.value = '';
 };
-function canUpload() { return view === 'home' && !modal.open && !preview.open; }
+function canUpload() { return view === 'home' && !modal.open && !preview.open && !recovery.open; }
 document.ondragover = event => {
     event.preventDefault();
     if (canUpload())
@@ -371,21 +741,22 @@ function send(file, type, q, bar, status) {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', '/api/upload');
         xhr.setRequestHeader('X-CSRF-Token', session.csrf);
+        xhr.setRequestHeader('Accept-Language', locale);
         xhr.responseType = 'json';
         xhr.upload.onprogress = event => {
             if (!event.lengthComputable)
                 return;
             bar.value = event.loaded / event.total;
-            status.textContent = bar.value === 1 ? '处理中…' : `上传中 ${Math.floor(bar.value * 100)}%`;
+            translated(status, bar.value === 1 ? 'processing' : 'progress', Math.floor(bar.value * 100));
         };
-        xhr.onerror = xhr.onabort = () => reject(new Error('连接中断，请重新上传'));
+        xhr.onerror = xhr.onabort = () => reject(new Error(t('interrupted')));
         xhr.onload = () => {
             if (xhr.status === 200 && xhr.response?.url)
                 resolve(xhr.response);
             else {
                 if (xhr.status === 401)
                     checkSession();
-                reject(new Error(xhr.response?.error || `上传失败 (${xhr.status})`));
+                reject(new Error(xhr.response?.error || t('uploadFailed', xhr.status)));
             }
         };
         const data = new FormData();
@@ -404,7 +775,7 @@ function enqueue(files) {
     for (const file of files) {
         const row = el('div', 'row');
         const details = el('div', 'details');
-        const status = el('small', '', `等待上传 · ${size(file.size)}`);
+        const status = translated(el('small'), 'queued', size(file.size));
         const bar = el('progress');
         bar.ariaLabel = file.name;
         bar.value = 0;
@@ -414,14 +785,16 @@ function enqueue(files) {
         pending.push(async () => {
             try {
                 if (file.size > session.maxBytes)
-                    throw new Error(`超过单张上限 ${size(session.maxBytes)}`);
+                    throw new Error(t('tooLarge', size(session.maxBytes)));
                 if (file.type && !file.type.startsWith('image/'))
-                    throw new Error('请选择图片文件');
-                status.textContent = '上传中…';
+                    throw new Error(t('notImage'));
+                translated(status, 'uploading');
                 const image = await send(file, type, q, bar, status);
-                status.textContent = `上传完成 · ${metadata(image)}`;
+                translated(status, 'uploaded', metadata(image));
                 const thumb = button('', () => openPreview([image], 0, false), '', 'thumb');
-                thumb.ariaLabel = `预览 ${image.name}`;
+                thumb.dataset.label = 'preview';
+                thumb.ariaLabel = t('preview', image.name);
+                params.set(thumb, [image.name]);
                 const img = el('img');
                 img.alt = '';
                 img.src = image.thumb;
@@ -434,6 +807,7 @@ function enqueue(files) {
             }
             catch (err) {
                 status.className = 'error';
+                delete status.dataset.i18n;
                 status.textContent = errorText(err);
             }
             finally {
@@ -461,10 +835,10 @@ async function loadImages(page) {
     currentPage = page;
     const groups = $('#groups');
     const pages = $('#pages');
-    $('#library h1').textContent = trash ? '回收站' : '图库';
+    $('#library h1').textContent = trash ? t('trash') : t('gallery');
     $('#total').textContent = '';
     pages.replaceChildren();
-    groups.replaceChildren(el('div', 'placeholder', '正在加载…'));
+    groups.replaceChildren(el('div', 'placeholder', t('loading')));
     try {
         let range = '';
         if (month.value) {
@@ -479,13 +853,13 @@ async function loadImages(page) {
             history.replaceState(null, '', `#${view}/${last}`);
             return void loadImages(last);
         }
-        $('#total').textContent = `共 ${result.total} 张图片`;
+        $('#total').textContent = result.total === 1 ? t('single') : t('count', result.total);
         groups.replaceChildren();
         if (!result.total) {
-            const empty = el('div', 'placeholder', month.value ? '该月份没有图片' : trash ? '回收站是空的' : '图库里还没有图片');
+            const empty = el('div', 'placeholder', month.value ? t('emptyMonth') : trash ? t('emptyTrash') : t('emptyGallery'));
             empty.prepend(icon(trash ? 'bin' : 'photos'));
             if (!trash)
-                empty.append(button('上传图片', () => go('#home'), 'upload', 'primary'));
+                empty.append(button('uploadImages', () => go('#home'), 'upload', 'primary'));
             groups.append(empty);
             return;
         }
@@ -507,8 +881,8 @@ async function loadImages(page) {
             grid.append(tile);
         });
         if (last > 1) {
-            const prev = button('上一页', () => go(`#${view}/${page - 1}`));
-            const next = button('下一页', () => go(`#${view}/${page + 1}`));
+            const prev = button('prev', () => go(`#${view}/${page - 1}`));
+            const next = button('nextPage', () => go(`#${view}/${page + 1}`));
             prev.disabled = page === 1;
             next.disabled = page === last;
             pages.append(prev, `${page} / ${last}`, next);
@@ -533,9 +907,9 @@ function openPreview(images, index, trash) {
         $('small', preview).textContent = `${metadata(image)} · ${date(image.created, true)}`;
         const actions = $('.actions', preview);
         if (trash)
-            actions.replaceChildren(button('恢复', () => changeImage(image, 'restore'), 'undo'), button('永久删除', () => changeImage(image, 'purge'), 'bin', 'danger'));
+            actions.replaceChildren(button('restore', () => changeImage(image, 'restore'), 'undo'), button('purge', () => changeImage(image, 'purge'), 'bin', 'danger'));
         else
-            actions.replaceChildren(...copyActions(image), button('移入回收站', () => changeImage(image, 'trash'), 'bin', 'danger'));
+            actions.replaceChildren(...copyActions(image), button('move', () => changeImage(image, 'trash'), 'bin', 'danger'));
     };
     prev.onclick = () => render(index - 1);
     next.onclick = () => render(index + 1);
@@ -555,11 +929,11 @@ function openPreview(images, index, trash) {
 }
 function changeImage(image, command) {
     const [action, description] = {
-        trash: ['移入回收站', '原链接将失效，可在回收站中恢复。'],
-        restore: ['恢复图片', '恢复后原链接将可再次访问。'],
-        purge: ['永久删除', '此操作无法撤销。'],
+        trash: [t('move'), t('trashInfo')],
+        restore: [t('restoreImage'), t('restoreInfo')],
+        purge: [t('purge'), t('purgeInfo')],
     }[command];
-    ask({ title: `${action}？`, message: `「${image.name}」${description}`, action, danger: command !== 'restore',
+    ask({ title: t('question', action), message: t('imageAction', image.name, description), action, danger: command !== 'restore',
         run: async () => {
             await api(command, { id: image.id });
             preview.close();
@@ -572,7 +946,7 @@ function changeImage(image, command) {
             }
             if (view === 'gallery' || view === 'trash')
                 loadImages(currentPage);
-            toast(`${action}成功`);
+            toast(t({ trash: 'trashed', restore: 'restored', purge: 'purged' }[command]));
         },
     });
 }
@@ -586,56 +960,119 @@ function settingRow(title, detail, action) {
         row.append(action);
     return row;
 }
-async function list(name, empty, row) {
-    const container = $('#' + name);
-    const loading = el('div', 'placeholder', '正在加载…');
+$('#edit-account').onclick = () => {
+    const user = input('user', t('user'));
+    const username = $('input', user);
+    username.value = session.user;
+    username.autocomplete = 'username';
+    username.autocapitalize = 'none';
+    username.spellcheck = false;
+    const passwordFields = [input('newPassword', t('newPassword'), true), input('confirmPassword', t('confirmNew'), true)];
+    for (const label of passwordFields) {
+        const field = $('input', label);
+        field.required = false;
+        field.autocomplete = 'new-password';
+        field.placeholder = t('length');
+    }
+    ask({ title: t('edit'), message: t('rotation'), action: t('save'),
+        fields: [user, input('password', t('currentPassword'), true), ...passwordFields],
+        run: async (fields) => {
+            const { user, password: newPassword } = validateAccount(fields, true);
+            await api('security/account', { user, password: fields.get('password'), newPassword });
+            await start();
+            toast(t('updated'));
+        },
+    });
+};
+function enableTotp(data) {
+    ask({ title: t('bind'), action: t('enable'), fields: [enrollmentFields(data)],
+        message: t('bindShort') + ' ' + t('rotation'),
+        run: async (fields) => {
+            const result = await api('security/totp/enable', { enrollment: data.enrollment, code: fields.get('code') });
+            showRecovery(result.recovery);
+            await start();
+        },
+    });
+}
+toggleTotp.onclick = () => {
+    const password = input('password', t('currentPassword'), true);
+    if (session.totp) {
+        const code = input('code', t('code'));
+        const field = $('input', code);
+        field.autocomplete = 'one-time-code';
+        field.spellcheck = false;
+        field.autocapitalize = 'none';
+        ask({ title: t('disableQuestion'), message: t('disableInfo') + ' ' + t('rotation'),
+            fields: [password, code], action: t('disable'), danger: true,
+            run: async (fields) => {
+                await api('security/totp/disable', { password: fields.get('password'), code: String(fields.get('code')).trim() });
+                await start();
+                toast(t('disabledDone'));
+            },
+        });
+    }
+    else {
+        ask({ title: t('turnOn'), message: t('verifyIdentity'), action: t('next'), fields: [password],
+            run: async (fields) => {
+                const data = await api('security/totp/start', { password: fields.get('password') });
+                modal.addEventListener('close', () => enableTotp(data), { once: true });
+            },
+        });
+    }
+};
+async function loadDevices() {
+    const container = $('#devices');
+    const loading = el('div', 'placeholder', t('loading'));
     container.replaceChildren(loading);
     try {
-        const { items } = await api(name);
+        const { items } = await api('devices');
         if (!loading.isConnected)
             return;
-        container.replaceChildren(...(items?.length ? items.map(row) : [el('div', 'placeholder', empty)]));
+        container.replaceChildren(...(items?.length ? items.map(deviceRow) : [el('div', 'placeholder', t('noDevices'))]));
     }
     catch (err) {
         if (loading.isConnected)
-            retry(container, err, () => list(name, empty, row));
+            retry(container, err, loadDevices);
     }
 }
-function loadTokens() {
-    return list('tokens', '尚未创建 API 令牌', token => settingRow(token.name, `创建于 ${date(token.created, true)}`, button('撤销', () => ask({
-        title: '撤销令牌？', message: `使用「${token.name}」的工具将无法再上传图片。`, action: '撤销', danger: true,
-        run: async () => { await api('tokens/revoke', { id: token.id }); loadTokens(); },
-    }), '', 'danger')));
-}
-$('#create').onclick = () => ask({
-    title: '创建 API 令牌', message: '输入登录密码以确认身份。', action: '创建',
-    fields: [input('name', '令牌名称'), input('password', '登录密码', true)],
-    run: async (fields) => {
-        const { token } = await api('tokens', Object.fromEntries(fields));
-        loadTokens();
-        modal.addEventListener('close', () => displayValue(token, true), { once: true });
-    },
-});
-function loadDevices() {
-    return list('devices', '没有活跃会话或受信任设备', device => {
-        const kind = device.kind === 'device' ? '受信任设备' : '登录会话';
-        const current = device.current && device.kind === 'session';
-        const title = `${kind}${device.current ? ' · 当前' : ''}`;
-        return settingRow(title, `${device.agent} · ${date(device.expires, true)} 到期`, button('撤销', () => ask({
-            title: `撤销${kind}？`, message: current ? '将退出当前登录。' : device.agent, action: '撤销', danger: true,
-            run: async () => {
-                await api('revoke', { id: device.id });
-                if (current)
-                    location.replace('/');
-                else
-                    loadDevices();
-            },
-        }), '', 'danger'));
-    });
+function deviceRow(device) {
+    const kind = device.kind === 'device' ? t('trusted') : t('session');
+    const current = device.current && device.kind === 'session';
+    const title = `${kind}${device.current ? t('current') : ''}`;
+    return settingRow(title, t('expiry', device.agent, date(device.expires, true)), button('revoke', () => ask({
+        title: t(device.kind === 'device' ? 'revokeDevice' : 'revokeSession'), message: current ? t('endCurrent') : device.agent, action: t('revoke'), danger: true,
+        run: async () => {
+            await api('revoke', { id: device.id });
+            if (current)
+                location.replace('/');
+            else
+                loadDevices();
+        },
+    }), '', 'danger'));
 }
 $('#revoke-all').onclick = () => ask({
-    title: '撤销所有会话和设备？', message: '包括当前会话在内的所有登录都将退出，所有设备需重新验证。',
-    fields: [input('password', '登录密码', true)], action: '全部撤销', danger: true,
+    title: t('revokeAllQuestion'), message: t('revokeAllInfo'),
+    fields: [input('password', t('loginPassword'), true)], action: t('revokeAll'), danger: true,
     run: async (fields) => { await api('revoke-all', Object.fromEntries(fields)); location.replace('/'); },
 });
+// Switch in place, preserving credentials, enrollment, uploads and the current filter.
+language.onclick = () => {
+    locale = locale === 'zh-CN' ? 'en' : 'zh-CN';
+    try {
+        localStorage.setItem('language', locale);
+    }
+    catch { /* Session only. */ }
+    renderLocale();
+    setTheme(document.documentElement.dataset.theme === 'dark');
+    fieldError(login);
+    fieldError(setup);
+    if (!session)
+        return;
+    const title = session.authenticated ? $('nav [aria-current]').textContent : t(session.setupRequired ? 'setup' : 'signIn');
+    document.title = title + ' · ImageFlow';
+    if (view === 'gallery' || view === 'trash')
+        loadImages(currentPage);
+    if (view === 'security')
+        loadDevices();
+};
 start();

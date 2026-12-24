@@ -1,4 +1,4 @@
-module github.com/gogongxt/imgroost
+module github.com/gogongxt/imageflow
 
 go 1.26.6
 

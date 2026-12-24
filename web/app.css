@@ -1,20 +1,21 @@
 :root {
   color-scheme: light;
-  --page: #f7f8f4; --card: #fff; --ink: #172f2c; --soft: #5c6c69; --line: #dce4dd;
-  --accent: #186057; --hover: #10463f; --on: white; --tint: #e4f1eb; --red: #af352a;
-  --sky: #f2ecd8; --cloud: #fff8e2; --ridge: #c7cdaf; --hill: #95b3a1;
-  --water: #c2dad0; --forest: #528579; --near: #245c56;
-  --shadow: 0 4px 12px #09282004, 0 12px 32px #194b3405;
+  --page:#f6f8fc; --card:#fff; --ink:#192347; --soft:#596580; --line:#dce2ef;
+  --accent:#4355df; --hover:#303ccb; --on:white; --tint:#edf0ff; --red:#ba3547;
+  --sky:linear-gradient(124deg,#eef1ff,#e0e9ff 58%,#d5f5fa); --spark:#6557e2;
+  --shadow:0 4px 12px #3048b004, 0 14px 40px #31428b09;
   font: 15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   color: var(--ink); background: var(--page); accent-color: var(--accent);
 }
 :root[data-theme=dark] {
   color-scheme: dark;
-  --page: #101b1c; --card: #1a2829; --ink: #ecf3ed; --soft: #a5bcb7; --line: #324446;
-  --accent: #92dcc8; --hover: #acf1df; --on: #112d2b; --tint: #253e3b; --red: #ff9689;
-  --sky: #263c40; --cloud: #516366; --ridge: #5a7b76; --hill: #416661;
-  --water: #486a6f; --forest: #284f50; --near: #11373b;
+  --page:#0f1424; --card:#192035; --ink:#f0f2ff; --soft:#b2beda; --line:#34405b;
+  --accent:#afbdff; --hover:#ccd4ff; --on:#142155; --tint:#2d385d; --red:#ff9aa7;
+  --sky:linear-gradient(124deg,#242f56,#242e54 58%,#1b4660); --spark:#c4caff;
 }
+/* Keep the untranslated shell out of the first paint. */
+:root:not([data-theme]) body > :not(noscript) { visibility:hidden }
+noscript { margin:3rem auto; text-align:center }
 * { box-sizing: border-box }
 [hidden], :empty:is(#queue, #pages), #notice:empty { display:none !important }
 body,h1,h2,h3,p,figure { margin:0 }
@@ -58,14 +59,54 @@ small { display:block; font-size:13px; margin-top:3px }
 .panel,dialog { border:1px solid var(--line); border-radius:22px; background:var(--card); box-shadow:var(--shadow); overflow:hidden }
 .placeholder { text-align:center; padding:56px 12px; display:grid; justify-items:center; gap:12px; overflow-wrap:anywhere }
 .placeholder .icon { width:30px; height:30px; stroke-width:1.4 }
-/* Login */
-#auth { display:grid; grid-template-columns:1fr 1fr; max-width:920px; min-height:508px; margin:clamp(0px,8vh - 30px,88px) auto 0 }
-.poster { background:var(--sky); padding:50px 0 0 42px; position:relative; overflow:hidden }
+footer a { margin-left:18px }
+footer a:hover { color:var(--accent); text-decoration:underline }
+.brand { color:var(--ink); font-weight:800; letter-spacing:-.8px }
+button.primary { box-shadow:0 4px 12px #313fcc20 }
+:focus-visible,.segments input:focus-visible + span { outline-color:var(--accent) }
+/* First run and login */
+main:has(#auth:not([hidden])) { display:grid; align-items:center; margin-block:26px }
+#auth { display:grid; grid-template-columns:46% minmax(0,1fr); width:min(980px,100%); min-height:516px; margin:auto; box-shadow:0 16px 70px #1936740d }
+.poster { background:var(--sky); padding:52px 28px 0 48px; position:relative; overflow:hidden }
 .poster svg { position:absolute; inset:auto 0 0; width:100%; height:68% }
-.eyebrow { font-size:12px; letter-spacing:.16em; font-weight:650; color:var(--accent); margin-bottom:14px }
-#login { padding:40px clamp(32px,4.5vw,64px); align-self:center }
-#login h2 { font-size:26px; margin-bottom:24px }
-#login button { width:100%; margin-top:24px; min-height:46px }
+.poster p { margin-top:12px; color:var(--ink); opacity:.82 }
+.eyebrow { font-size:12px; letter-spacing:.2em; font-weight:750; color:var(--accent); margin-bottom:13px }
+#login,#setup { padding:34px clamp(34px,4.6vw,64px); align-self:center }
+#login h2,#setup h2 { font-size:26px; margin-bottom:8px }
+#login h2+p { margin-bottom:24px }
+#login button,#setup .primary,#setup-skip,#recovery-done { width:100%; margin-top:22px; min-height:46px; font-size:15px }
+#setup-skip { margin-top:10px }
+#setup-back { margin-top:14px; padding-left:0 }
+#setup label { margin-top:12px }
+#setup input { padding-block:9px }
+.steps,.steps li,.steps span:first-child,.command,.badge,#privacy,.management h2 { display:flex; align-items:center; gap:8px }
+.steps { margin:0 0 22px; padding:0; gap:16px; font-size:13px; color:var(--soft) }
+.steps li:last-child::before { content:''; width:32px; border-top:1px solid var(--line); margin-right:8px }
+.steps span:first-child { border-radius:100%; background:var(--page); width:24px; height:24px; justify-content:center; font-weight:650 }
+.steps [aria-current] { color:var(--accent); font-weight:650 }
+.steps [aria-current] span:first-child { color:var(--on); background:var(--accent) }
+.command { border-radius:12px; background:var(--tint); padding:9px 8px 9px 14px; justify-content:space-between; margin-top:12px }
+.command code,#recovery-codes code { font:13px/1.6 ui-monospace,Consolas,monospace; user-select:all; overflow-wrap:anywhere; min-width:0 }
+.command button { color:var(--accent) }
+.pair,#recovery-codes,.security-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+.pair label { min-width:0; width:100% }
+.badge { width:52px; height:52px; justify-content:center; border-radius:16px; color:var(--accent); background:var(--tint); margin:0 0 16px }
+.badge .icon { width:30px; height:30px }
+.enrollment img { display:block; width:min(190px,85%); margin:16px auto; background:white; border:6px solid white; border-radius:12px; image-rendering:pixelated }
+.enrollment input { text-align:center; letter-spacing:.4em; font-variant-numeric:tabular-nums }
+#recovery { padding:28px; width:min(92%,500px) }
+#save-info { margin-top:10px }
+#recovery-codes { border:1px dashed var(--line); background:var(--page); border-radius:12px; text-align:center; margin:20px 0 14px; padding:16px 8px; gap:10px 6px }
+#recovery-codes code { font-size:14px; font-weight:600 }
+#privacy { align-items:flex-start; margin:14px 4px 0; font-size:13px }
+#privacy .icon { width:17px; height:17px; margin-top:2px }
+.security-grid { gap:22px }
+.security-grid .management { display:flex; flex-direction:column; align-items:flex-start; padding-bottom:26px }
+.management h2 .icon { color:var(--accent); width:22px; height:22px }
+.management strong { overflow-wrap:anywhere }
+.security-grid strong { margin:10px 0 5px; font-size:16px }
+.security-grid button { margin-top:auto }
+#factor { color:var(--accent) }
 form label { display:block; font-size:14px; margin:16px auto 0; font-weight:550 }
 form input:not([type=checkbox]) { width:100%; margin-top:6px; padding:11px 14px; border:1px solid var(--line); border-radius:10px; background:var(--page); font-size:16px; font-weight:400 }
 .check { display:flex; gap:8px; align-items:center; font-weight:400; cursor:pointer }
@@ -74,7 +115,7 @@ form input:not([type=checkbox]) { width:100%; margin-top:6px; padding:11px 14px;
 /* Upload */
 #drop { position:relative; background:var(--sky); cursor:pointer; isolation:isolate }
 #drop.over { outline:3px dashed var(--accent); outline-offset:-14px }
-.landscape { position:absolute; inset:0 0 0 auto; width:min(56%,490px); height:100%; mask-image:linear-gradient(90deg,transparent,#000 29%); z-index:-1 }
+.landscape { position:absolute; inset:0 0 0 auto; width:min(56%,435px); height:100%; mask-image:linear-gradient(90deg,transparent,#000 29%); z-index:-1 }
 .intro { padding:66px 6% }
 .intro h2 { font-size:clamp(24px,3vw,34px) }
 .intro p { margin:12px 0 30px; color:var(--ink); opacity:.85 }
@@ -131,9 +172,14 @@ body:has(dialog[open]) { overflow:hidden }
 #prev { left:14px }
 #next-image { right:14px }
 #notice { position:fixed; margin:auto; inset:auto 0 max(40px,env(safe-area-inset-bottom)); width:fit-content; max-width:88%; border:0; background:var(--ink); color:var(--card); padding:12px 22px; border-radius:14px; overflow-wrap:anywhere; box-shadow:0 4px 22px #0002; pointer-events:none; z-index:4 }
-@media(max-width:920px) {
+#language { padding:6px; min-width:40px; font-weight:650; font-size:13px; color:var(--accent) }
+@media(max-width:1140px) {
   #account { display:none }
-  nav a { padding-inline:12px }
+}
+@media(max-width:920px) {
+  nav a { padding-inline:9px; gap:6px; font-size:14px }
+  .tools { gap:4px }
+  :lang(en) .intro p { max-width:50% }
   .options { padding:18px 20px }
   .intro { padding:54px 4% }
   .landscape { width:55%; mask-image:linear-gradient(90deg,transparent,#000 40%) }
@@ -151,17 +197,35 @@ body:has(dialog[open]) { overflow:hidden }
   .heading { margin-bottom:14px }
   .panel { border-radius:18px }
   #auth { display:block; max-width:440px; min-height:auto; margin:0 auto }
-  .poster { height:145px; padding:22px 18px }
+  .poster { height:118px; padding:24px 18px }
+  .poster p { display:none }
   .poster h1 { font-size:20px }
   .eyebrow { font-size:10px; margin-bottom:8px }
-  .poster svg { width:65%; height:100%; left:auto; mask-image:linear-gradient(90deg,transparent,#000 55%) }
-  #login { padding:24px }
-  #login h2 { font-size:22px }
+  .poster svg { width:60%; height:100%; left:auto; mask-image:linear-gradient(90deg,transparent,#000 34%) }
+  #login,#setup,#confirm,#recovery { padding:22px 18px }
+  #login h2,#setup h2 { font-size:22px }
+  .security-grid { display:block }
+  .security-grid .management { padding-bottom:18px }
+  .steps { gap:8px; margin-bottom:14px }
+  .steps li:last-child::before { width:16px; margin-right:0 }
+  #recovery-codes code { font-size:12px }
+  .pair { gap:8px }
+  .pair input { padding-inline:8px }
   .intro { padding:26px 18px 104px }
   .intro p { font-size:13px; margin:8px 0 18px }
+  :lang(en) .intro p { max-width:none }
+  :lang(en) .poster h1 { max-width:52%; font-size:19px }
+  :lang(en) .heading { flex-wrap:wrap }
+  :lang(en) #limit { width:100% }
+  :lang(en) .actions button { white-space:normal; min-width:0 }
+  :lang(en) .buttons { flex-wrap:wrap }
+  :lang(en) .pair label { font-size:13px }
+  :lang(en) .pair input { font-size:16px }
+  :lang(en) #setup .pair { align-items:end }
+  :lang(en) #setup-enable { padding-inline:8px; white-space:normal }
   kbd { display:none }
   #choose { min-height:42px; padding-inline:17px; font-size:15px }
-  .landscape { inset:auto 0 0 auto; height:65%; width:min(85%,266px); mask-image:linear-gradient(115deg,transparent 16%,#000 52%) }
+  .landscape { inset:auto 0 0 auto; height:65%; width:min(85%,242px); mask-image:linear-gradient(90deg,transparent,#000 38%) }
   .setting { width:100%; gap:10px; justify-content:space-between }
   .options { padding:16px }
   #quality { flex:1; min-width:0 }

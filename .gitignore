@@ -9,7 +9,7 @@
 *.tar*
 *.pem
 *.key
-/imgroost
+/imageflow
 /coverage*
 .specstory/
 .claude/

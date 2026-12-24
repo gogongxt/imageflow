@@ -7,18 +7,29 @@ const { test } = require('node:test');
 
 const web = path.resolve(__dirname, '../web');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
-const csp = "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'self'";
+const csp = "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'self'";
+const setupCode = '0123456789abcdef01234567';
+const enrollment = { enrollment: 'ticket', secret: 'TESTSECRET', qr: 'data:image/png;base64,' + png.toString('base64') };
+const recovery = Array.from({ length: 8 }, (_, i) => `abcd-efgh-000${i}`);
 
-test('Imgroost browser flows under strict CSP', async () => {
+for (const locale of ['zh-CN', 'en-US']) {
+  test(`ImageFlow onboarding, uploads and security under strict CSP (${locale})`, () => exercise(locale));
+}
+
+async function exercise(locale) {
+  const english = locale === 'en-US';
+  const text = (zh, en) => english ? en : zh;
+  let expectedLanguage = text('zh-CN', 'en');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
-    const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'], locale: 'zh-CN' });
-    page.setDefaultTimeout(3500);
+    const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'], locale });
+    page.setDefaultTimeout(4000);
     const issues = [];
     page.on('pageerror', e => issues.push(e.message));
     page.on('console', msg => { if (msg.type() === 'error' && !msg.text().includes('Failed to load resource')) issues.push(msg.text()); });
-    let authenticated = false, id = 0;
-    const tokens = [], uploads = [], devices = [
+    let authenticated = false, setupRequired = true, totp = false, id = 0, generation = 0;
+    let user = 'admin', password = 'test password 123';
+    const uploads = [], devices = [
       { id: 1, kind: 'session', agent: 'Chromium', current: true, expires: 2000000000 },
       { id: 2, kind: 'device', agent: 'Phone', current: false, expires: 2000000000 },
     ];
@@ -32,16 +43,35 @@ test('Imgroost browser flows under strict CSP', async () => {
         return route.fulfill({ path: path.join(web, url === '/' ? 'index.html' : url), headers: { 'Content-Security-Policy': csp } });
       }
       if (url.endsWith('.png')) return route.fulfill({ body: png, contentType: 'image/png' });
+      if (request.headers()['accept-language'] !== expectedLanguage) issues.push('Wrong Accept-Language: ' + url);
       const post = request.method() === 'POST';
-      if (post && url !== '/api/login' && request.headers()['x-csrf-token'] !== 'csrf') issues.push('Missing CSRF: ' + url);
+      const csrf = authenticated ? `csrf-${generation}` : undefined;
+      if (post && request.headers()['x-csrf-token'] !== csrf) issues.push('Unexpected CSRF: ' + url);
       const body = post && url !== '/api/upload' ? request.postDataJSON() : {};
+      if (url.startsWith('/api/setup') && (body.setupCode !== setupCode || body.user !== user)) return json({ error: text('设置码错误', 'Invalid setup code') }, 400);
+      if (url.startsWith('/api/security/') && !url.endsWith('/enable') && body.password !== password) return json({ error: text('凭证无效', 'Invalid credentials') }, 401);
       switch (url) {
-        case '/api/session': return json({ authenticated, user: 'admin', totp: true, maxBytes: 5000, version: 'test', csrf: authenticated ? 'csrf' : undefined });
+        case '/api/session': return json({ authenticated, setupRequired, user, totp, maxBytes: 16777216, version: 'v0.2', csrf });
+        case '/api/setup/totp':
+        case '/api/security/totp/start': return json(enrollment);
+        case '/api/setup':
+          if (body.password !== password) return json({ error: text('密码错误', 'Wrong password') }, 400);
+          if (body.enrollment && (body.enrollment !== enrollment.enrollment || body.code !== '123456')) return json({ error: text('验证码错误', 'Invalid verification code') }, 400);
+          setupRequired = false; authenticated = true; totp = !!body.enrollment; generation++;
+          return json({ recovery: totp ? recovery : [] });
         case '/api/login':
-          if (body.password !== 'pass' || !body.remember) return json({ error: '登录失败' }, 401);
-          if (!body.code) return json({ needCode: true }, 202);
-          authenticated = body.code === '123456';
+          if (body.password !== password || body.user !== user || body.remember !== totp) return json({ error: text('登录失败', 'Sign in failed') }, 401);
+          if (totp && !body.code) return json({ needCode: true }, 202);
+          authenticated = !totp || body.code === recovery[0];
           return json();
+        case '/api/security/account':
+          user = body.user; password = body.newPassword || password; generation++; return json();
+        case '/api/security/totp/enable':
+          if (body.password || body.enrollment !== enrollment.enrollment || body.code !== '123456') return json({ error: text('验证码错误', 'Invalid verification code') }, 400);
+          totp = true; generation++; return json({ recovery });
+        case '/api/security/totp/disable':
+          if (body.code !== recovery[1]) return json({ error: text('验证码错误', 'Invalid verification code') }, 400);
+          totp = false; generation++; return json();
         case '/api/upload': {
           uploads.push(request.postDataBuffer().toString());
           id++;
@@ -50,19 +80,14 @@ test('Imgroost browser flows under strict CSP', async () => {
           return json(item);
         }
         case '/api/images': {
-          const items = searchParams.get('trash') === '1' ? trash : images;
+          let items = searchParams.get('trash') === '1' ? trash : images;
+          if (searchParams.has('start')) items = items.filter(x => x.created >= +searchParams.get('start') && x.created < +searchParams.get('end'));
           const start = (Number(searchParams.get('page')) - 1) * 60;
           return json({ items: items.slice(start, start + 60), total: items.length });
         }
         case '/api/trash': trash.push(remove(images, body.id)); return json();
         case '/api/restore': images.unshift(remove(trash, body.id)); return json();
         case '/api/purge': remove(trash, body.id); return json();
-        case '/api/tokens':
-          if (!post) return json({ items: tokens });
-          if (body.password !== 'pass') return json({ error: '密码错误' }, 403);
-          tokens.push({ id: 1, name: body.name, created: 1700000000 });
-          return json({ token: 'once-only' });
-        case '/api/tokens/revoke': remove(tokens, body.id); return json();
         case '/api/devices': return json({ items: devices });
         case '/api/revoke': remove(devices, body.id); return json();
         case '/api/revoke-all':
@@ -71,23 +96,62 @@ test('Imgroost browser flows under strict CSP', async () => {
       }
     });
     const screenshot = async name => {
-      if (process.env.SCREENSHOTS) await page.screenshot({ path: path.join(process.env.SCREENSHOTS, `${name}.png`) });
+      if (process.env.SCREENSHOTS) await page.screenshot({ path: path.join(process.env.SCREENSHOTS, `${locale}-${name}.png`), fullPage: true });
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow: ' + name);
     };
     const click = selector => page.locator(selector).first().click();
+    const fill = (form, key, text) => page.fill(`${form} [name=${key}]`, text);
     const login = async () => {
-      await page.fill('[name=user]', 'admin');
-      await page.fill('[name=password]', 'pass');
-      await page.check('[name=remember]');
+      await fill('#login', 'user', user);
+      await fill('#login', 'password', password);
+      assert.equal(await page.isVisible('#trust'), totp);
+      if (totp) await page.check('#login [name=remember]');
       await click('#login button');
-      await page.fill('[name=code]', '123456');
-      await click('#login button');
+      if (totp) { await fill('#login', 'code', recovery[0]); await click('#login button'); }
       await page.waitForSelector('#choose');
     };
+    const onboard = async () => {
+      await page.goto('https://admin.test/');
+      await page.waitForSelector('#setup');
+      await screenshot(setupRequired && generation === 0 ? 'setup' : 'mobile-setup');
+      await fill('#setup', 'setupCode', setupCode);
+      await fill('#setup', 'user', user);
+      await fill('#setup', 'password', password);
+      await fill('#setup', 'confirmPassword', 'wrong');
+      await click('#setup-next');
+      await page.waitForSelector('#setup [role=alert]');
+      await fill('#setup', 'confirmPassword', password);
+      await click('#setup-next');
+    };
     await page.goto('https://admin.test/');
-    await page.waitForSelector('#login');
-    await screenshot('login');
-    await login();
+    await page.waitForSelector('#setup');
+    assert.equal(await page.getAttribute('html', 'lang'), expectedLanguage);
+    assert.equal(await page.textContent('#credentials h2'), text('开始使用 ImageFlow', 'Set up ImageFlow'));
+    expectedLanguage = text('en', 'zh-CN');
+    await click('#language');
+    await page.reload();
+    await page.waitForSelector('#setup');
+    assert.equal(await page.getAttribute('html', 'lang'), expectedLanguage);
+    assert.equal(await page.textContent('#setup-next'), text('Next', '下一步'));
+    expectedLanguage = text('zh-CN', 'en');
+    await click('#language');
+    await onboard();
+    await click('#setup-enable');
+    assert.equal(await page.textContent('#setup .secret'), enrollment.secret);
+    await fill('#setup', 'code', '000000');
+    await click('#setup-finish');
+    await page.getByText(text('验证码错误', 'Invalid verification code')).waitFor();
+    await fill('#setup', 'code', '123456');
+    await click('#setup-finish');
+    await page.waitForSelector('#recovery');
+    await screenshot('recovery');
+    assert.deepEqual(await page.locator('#recovery-codes code').allTextContents(), recovery);
+    await click('#copy-recovery');
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), recovery.join('\n'));
+    const [download] = await Promise.all([page.waitForEvent('download'), click('#download-recovery')]);
+    assert.equal(fs.readFileSync(await download.path(), 'utf8').trim(), recovery.join('\n'));
+    await click('#recovery-done');
+    await page.waitForSelector('#choose');
     await screenshot('home');
     await click('[value=webp]');
     await page.fill('#quality', '72');
@@ -108,10 +172,18 @@ test('Imgroost browser flows under strict CSP', async () => {
     });
     await page.waitForFunction(() => document.querySelectorAll('#queue .done').length === 4);
     assert.equal(uploads.length, 4);
+    await click('#language');
+    assert.equal(await page.textContent('#queue .actions button:first-child'), text('Copy link', '复制链接'));
+    assert.match(await page.textContent('#queue .row small'), text(/Uploaded/, /上传完成/));
+    await click('#language');
+    assert.equal(await page.textContent('#queue .actions button:first-child'), text('复制链接', 'Copy link'));
     await click('[href="#gallery"]');
     await page.waitForSelector('.tile');
     assert.equal(await page.locator('.day').count(), 4);
     assert.equal(await page.locator('test').count(), 0);
+    await page.fill('#month', '2001-01');
+    await page.getByText(text('该月份没有图片', 'No images this month')).waitFor();
+    await click('#all-months');
     await click('.tile');
     await page.keyboard.press('ArrowRight');
     await click('#preview .danger');
@@ -121,7 +193,7 @@ test('Imgroost browser flows under strict CSP', async () => {
     assert.equal(await page.locator('#preview .actions button').count(), 2);
     await click('#preview .actions button');
     await click('#submit');
-    await page.waitForSelector('#groups .placeholder:text("回收站是空的")');
+    await page.locator('#groups .placeholder').filter({ hasText: text('回收站是空的', 'Trash is empty') }).waitFor();
     assert.equal(trash.length, 0);
     trash.push(images.pop());
     await click('[href="#trash"]');
@@ -131,13 +203,19 @@ test('Imgroost browser flows under strict CSP', async () => {
     assert.equal(trash.length, 1);
     await click('#preview .danger');
     await click('#submit');
-    await page.waitForSelector('#groups .placeholder:text("回收站是空的")');
+    await page.locator('#groups .placeholder').filter({ hasText: text('回收站是空的', 'Trash is empty') }).waitFor();
     assert.equal(trash.length, 0);
     while (images.length < 61) images.push({ ...images[0], id: ++id });
     await click('[href="#gallery"]');
     await click('#pages button:last-child');
     await page.waitForSelector('.tile');
     assert.equal(await page.locator('.tile').count(), 1);
+    await click('#logout'); await click('#submit');
+    await page.waitForSelector('#login');
+    await screenshot('login');
+    assert.equal(await page.getAttribute('#login [name=user]', 'placeholder'), text('请输入用户名', 'Enter your username'));
+    assert.equal(await page.getAttribute('#theme', 'aria-label'), text('切换深色模式', 'Switch to dark mode'));
+    await login();
     await click('#theme');
     await page.setViewportSize({ width: 375, height: 810 });
     await click('nav [href="#home"]');
@@ -145,32 +223,45 @@ test('Imgroost browser flows under strict CSP', async () => {
     await click('[href="#security"]');
     await page.waitForSelector('#devices .row');
     await screenshot('security');
-    await click('#create');
-    await page.fill('#fields [name=name]', 'My app');
-    await page.fill('#fields [name=password]', 'wrong');
-    await click('#submit');
-    await page.getByText('密码错误').waitFor();
-    await page.fill('#fields [name=password]', 'pass');
-    await click('#submit');
-    assert.equal(await page.inputValue('#fields [readonly]'), 'once-only');
-    await click('#submit');
-    await click('#tokens .danger');
-    await click('#submit');
     await click('#devices .row:last-child button');
     await click('#submit');
     await page.waitForFunction(() => document.querySelectorAll('#devices .row').length === 1);
-    assert.equal(tokens.length, 0);
     assert.equal(devices.length, 1);
-    await click('#logout');
+    await click('#edit-account');
+    await fill('#fields', 'user', 'alice');
+    await fill('#fields', 'password', 'wrong');
     await click('#submit');
+    await page.getByText(text('凭证无效', 'Invalid credentials')).waitFor();
+    await fill('#fields', 'password', password);
+    await click('#submit');
+    await page.waitForSelector('#username:text("alice")');
+    await click('#toggle-totp');
+    await fill('#fields', 'password', password);
+    await fill('#fields', 'code', recovery[1]);
+    await click('#submit');
+    await page.locator('#factor').filter({ hasText: text('未开启', 'Not enabled') }).waitFor();
+    await click('#logout'); await click('#submit');
     await page.waitForSelector('#login');
     await screenshot('mobile-login');
     await login();
     await click('[href="#security"]');
+    await click('#toggle-totp');
+    await fill('#fields', 'password', password);
+    await click('#submit');
+    await fill('#fields', 'code', '123456');
+    await screenshot('bind');
+    await click('#submit');
+    await click('#recovery-done');
+    await page.locator('#factor').filter({ hasText: text('已开启', 'Enabled') }).waitFor();
     await click('#revoke-all');
-    await page.fill('#fields [name=password]', 'pass');
+    await fill('#fields', 'password', password);
     await click('#submit');
     await page.waitForSelector('#login');
+    setupRequired = true; totp = false;
+    await onboard();
+    await click('#setup-skip');
+    await page.waitForSelector('#choose');
+    assert.equal(totp, false);
     assert.deepEqual(issues, []);
   } finally { await browser.close(); }
-});
+}

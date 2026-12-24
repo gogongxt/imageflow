@@ -6,7 +6,7 @@ export GOOS=linux
 .PHONY: build test release image
 build:
 	mkdir -p dist/$(ARCH)
-	GOARCH=$(ARCH) go build -tags nodynamic -trimpath -ldflags '-s -w -X main.version=$(VERSION)' -o dist/$(ARCH)/imgroost ./cmd/imgroost
+	GOARCH=$(ARCH) go build -tags nodynamic -trimpath -ldflags '-s -w -X main.version=$(VERSION)' -o dist/$(ARCH)/imageflow ./cmd/imageflow
 
 test:
 	go mod verify
@@ -17,7 +17,7 @@ release:
 	$(MAKE) build ARCH=amd64
 	$(MAKE) build ARCH=arm64
 	bash deploy/notices.sh > dist/NOTICE
-	for arch in amd64 arm64; do tar czf dist/imgroost-linux-$$arch.tar.gz LICENSE -C dist NOTICE -C $$arch imgroost || exit 1; done
+	for arch in amd64 arm64; do tar czf dist/imageflow-linux-$$arch.tar.gz LICENSE -C dist NOTICE -C $$arch imageflow || exit 1; done
 
 image: release
-	docker build --platform linux/$(ARCH) -t imgroost:$(VERSION) .
+	docker build --platform linux/$(ARCH) -t imageflow:$(VERSION) .

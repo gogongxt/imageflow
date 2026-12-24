@@ -16,10 +16,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gogongxt/imgroost/internal/media"
+	"github.com/gogongxt/imageflow/internal/media"
 )
 
-var types = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
+var types = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp"}
 
 func contentType(p string) string { return types[strings.ToLower(path.Ext(p))] }
 func validPath(p string) bool {
@@ -51,9 +51,9 @@ func (a *app) links(i *imageRow, trash bool) {
 	i.Thumb = preview + "?thumb=1"
 	i.URL = preview
 	if !trash {
-		p := "/i/" + i.Path
-		if a.HiddenPaths && !reserved("/"+i.Path) && !strings.HasPrefix(i.Path, "i/") {
-			p = "/" + i.Path
+		p := a.ImagePath + i.Path
+		if a.ImagePath == "/" && (reserved(p) || strings.HasPrefix(i.Path, "i/")) {
+			p = "/i/" + i.Path
 		}
 		i.URL = a.PublicURL + (&url.URL{Path: p}).EscapedPath()
 	}
@@ -70,7 +70,7 @@ func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
 		start, e1 = strconv.ParseInt(q.Get("start"), 10, 64)
 		end, e2 = strconv.ParseInt(q.Get("end"), 10, 64)
 		if e1 != nil || e2 != nil || start >= end {
-			fail(w, 400, "无效日期范围")
+			fail(w, 400, "Invalid date range.", "无效日期范围")
 			return
 		}
 	}
@@ -102,11 +102,7 @@ func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
 	}
 	send(w, 200, response{"items": items, "total": count})
 }
-func (a *app) public(w http.ResponseWriter, r *http.Request) {
-	p, ok := strings.CutPrefix(r.URL.Path, "/i/")
-	if !ok {
-		p = strings.TrimPrefix(r.URL.Path, "/")
-	}
+func (a *app) public(w http.ResponseWriter, r *http.Request, p string) {
 	if !validPath(p) {
 		http.NotFound(w, r)
 		return
@@ -179,7 +175,7 @@ func (a *app) changeImage(w http.ResponseWriter, r *http.Request) {
 	var deleted bool
 	err := a.db.QueryRow("SELECT path,deleted FROM images WHERE id=?", in.ID).Scan(&p, &deleted)
 	if errors.Is(err, sql.ErrNoRows) {
-		fail(w, 404, "图片不存在")
+		fail(w, 404, "Image not found.", "图片不存在")
 		return
 	}
 	if err != nil {
@@ -187,7 +183,7 @@ func (a *app) changeImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if (r.URL.Path == "/api/trash") == deleted {
-		fail(w, 409, "图片状态已更改")
+		fail(w, 409, "This image has changed. Refresh the gallery.", "图片状态已更改")
 		return
 	}
 	from := original(p, deleted)
@@ -209,7 +205,7 @@ func (a *app) changeImage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if _, e := a.root.Lstat(to); !errors.Is(e, fs.ErrNotExist) {
-			fail(w, 409, "目标路径已存在或不可用")
+			fail(w, 409, "The destination already exists or is unavailable.", "目标路径已存在或不可用")
 			return
 		}
 		if e := a.root.Rename(from, to); e != nil {
@@ -224,86 +220,54 @@ func (a *app) changeImage(w http.ResponseWriter, r *http.Request) {
 	success(w)
 }
 
-func (a *app) token(key string) int64 {
-	var id int64
-	if len(key) != 64 || a.db.QueryRow("SELECT id FROM tokens WHERE hash=?", digest(key)).Scan(&id) != nil {
-		return 0
-	}
-	return id
-}
-func (a *app) externalUpload(w http.ResponseWriter, r *http.Request) {
-	auth := r.Header.Get("Authorization")
-	var id int64
-	if key, ok := strings.CutPrefix(auth, "Bearer "); ok {
-		id = a.token(key)
-	}
-	if id == 0 && (!a.LegacyForm || auth != "") {
-		fail(w, 401, "需要有效上传令牌")
-		return
-	}
-	a.receive(w, r, true, id)
-}
-func (a *app) upload(w http.ResponseWriter, r *http.Request) { a.receive(w, r, false, 0) }
-func (a *app) receive(w http.ResponseWriter, r *http.Request, external bool, id int64) {
+func (a *app) upload(w http.ResponseWriter, r *http.Request) {
 	select {
 	case a.uploads <- struct{}{}:
 		defer func() { <-a.uploads }()
 	case <-r.Context().Done():
 		return
 	case <-time.After(30 * time.Second):
-		fail(w, 429, "上传队列繁忙")
+		fail(w, 429, "Upload queue busy. Try again shortly.", "上传队列繁忙")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, MaxBytes+65536)
 	if err := r.ParseMultipartForm(MaxBytes + 65536); err != nil {
-		fail(w, 400, "需要 multipart 表单，文件上限 16 MiB")
+		fail(w, 400, "Choose a file of at most 16 MiB.", "需要 multipart 表单，文件上限 16 MiB")
 		return
 	}
-	source := "web"
-	field := "file"
-	if external {
-		if id == 0 {
-			id = a.token(r.PostForm.Get("token"))
-		}
-		if id == 0 {
-			fail(w, 401, "需要有效上传令牌")
-			return
-		}
-		source = fmt.Sprintf("token:%d", id)
-		if len(r.MultipartForm.File["image"]) != 0 {
-			field = "image"
-		}
-	}
-	f, header, e := r.FormFile(field)
+	f, header, e := r.FormFile("file")
 	if e != nil {
-		fail(w, 400, "请选择图片")
+		fail(w, 400, "Choose an image.", "请选择图片")
 		return
 	}
 	defer f.Close()
 	if header.Size > MaxBytes || len(header.Filename) > 512 {
-		fail(w, 413, "文件或文件名过大")
+		fail(w, 413, "The file or its name is too large.", "文件或文件名过大")
 		return
 	}
 	data, e := io.ReadAll(f)
 	if e != nil {
-		fail(w, 400, "读取失败")
+		fail(w, 400, "Could not read the file.", "读取失败")
 		return
 	}
 	quality := 85
 	if raw := r.PostForm.Get("quality"); raw != "" {
 		quality, e = strconv.Atoi(raw)
 		if e != nil || quality < 1 || quality > 100 {
-			fail(w, 400, "质量范围 1–100")
+			fail(w, 400, "Quality must be between 1 and 100.", "质量范围 1–100")
 			return
 		}
 	}
 	result, e := media.Process(data, r.PostForm.Get("format"), quality)
 	if e != nil {
-		msg := "图片格式或尺寸不支持"
-		if errors.Is(e, media.ErrAnimated) {
-			msg = "动图仅支持原图上传"
+		switch {
+		case errors.Is(e, media.ErrAnimated):
+			fail(w, 422, "Keep the original format for animated images.", "动图仅支持原图上传")
+		case errors.Is(e, media.ErrLimit):
+			fail(w, 422, "This image exceeds the size or animation limits.", "图片尺寸或动图帧数超出限制")
+		default:
+			fail(w, 422, "Unsupported or invalid image.", "图片格式或尺寸不支持")
 		}
-		fail(w, 422, msg)
 		return
 	}
 	if a.Quota > 0 {
@@ -313,22 +277,18 @@ func (a *app) receive(w http.ResponseWriter, r *http.Request, external bool, id 
 			return
 		}
 		if used+int64(len(result.Data)) > a.Quota {
-			fail(w, 507, "存储配额不足")
+			fail(w, 507, "Storage quota exceeded.", "存储配额不足")
 			return
 		}
 	}
 	t := time.Now()
 	p := t.Format("2006/01/02/") + random(16) + "." + result.Ext
-	i, e := a.insert(p, header.Filename, source, t.Unix(), result, false)
+	i, e := a.insert(p, header.Filename, "web", t.Unix(), result, false)
 	if e != nil {
 		internal(w, e)
 		return
 	}
 	a.links(&i, false)
-	if external {
-		send(w, 200, response{"code": 200, "result": "success", "url": i.URL, "srcName": i.Name, "id": i.ID, "message": "success"})
-		return
-	}
 	send(w, 200, i)
 }
 

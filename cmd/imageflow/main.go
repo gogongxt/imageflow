@@ -16,27 +16,28 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"github.com/gogongxt/imgroost/internal/server"
+	"github.com/gogongxt/imageflow/internal/server"
 	"golang.org/x/term"
 )
 
 var version = "dev"
 
-const usage = `ImgRoost — personal image hosting
+const usage = `ImageFlow — personal image hosting
 
+  setup-code                                print a 15-minute browser setup code
   setup [--user admin] [--password-stdin]   enroll TOTP and print recovery codes
-  reset-admin --confirm [setup flags]       replace credentials and revoke ALL tokens/devices
+  reset-admin --confirm [setup flags]       replace credentials and revoke ALL sessions/devices
   serve                                     run the HTTP server
-  migrate easyimage --source DIR [--dry-run]
+  import --source DIR [--dry-run]
   reindex [--dry-run]                       index missing images and rebuild thumbnails
   doctor                                    verify database and indexed originals
   backup                                    stream offline tar.gz to stdout (contains secrets)
   healthcheck | version
 
-See https://github.com/gogongxt/imgroost for configuration.`
+See https://github.com/gogongxt/imageflow for configuration.`
 
 func env(name, fallback string) string {
-	if v := os.Getenv("IMGROOST_" + name); v != "" {
+	if v := os.Getenv("IMAGEFLOW_" + name); v != "" {
 		return v
 	}
 	return fallback
@@ -44,7 +45,7 @@ func env(name, fallback string) string {
 func main() {
 	syscall.Umask(0077)
 	if e := run(os.Args[1:]); e != nil {
-		slog.Error("imgroost", "error", e)
+		slog.Error("imageflow", "error", e)
 		os.Exit(1)
 	}
 }
@@ -73,7 +74,17 @@ func run(args []string) error {
 			return errors.New(r.Status)
 		}
 		return nil
-	case "setup", "reset-admin", "reindex", "migrate":
+	case "setup-code":
+		if len(args) != 0 {
+			return errors.New(usage)
+		}
+		code, err := server.NewSetupCode(env("DATA_DIR", "./data"))
+		if err != nil {
+			return err
+		}
+		fmt.Println(code)
+		return nil
+	case "setup", "reset-admin", "reindex", "import":
 	case "doctor", "serve", "backup":
 		if len(args) > 0 {
 			return errors.New(usage)
@@ -82,7 +93,7 @@ func run(args []string) error {
 		return errors.New(usage)
 	}
 	dir := env("DATA_DIR", "./data")
-	s, err := server.Open(dir, cmd == "setup")
+	s, err := server.Open(dir, cmd == "setup" || cmd == "serve")
 	if err != nil {
 		return err
 	}
@@ -97,30 +108,26 @@ func run(args []string) error {
 			return errors.New("redirect backup to a protected file")
 		}
 		return s.Backup(os.Stdout)
-	case "migrate", "reindex":
+	case "import", "reindex":
 		f := flag.NewFlagSet(cmd, flag.ContinueOnError)
 		dry := f.Bool("dry-run", false, "validate without importing")
 		var source string
-		if cmd == "migrate" {
-			if len(args) == 0 || args[0] != "easyimage" {
-				return errors.New(usage)
-			}
-			args = args[1:]
-			f.StringVar(&source, "source", "", "legacy image directory")
+		if cmd == "import" {
+			f.StringVar(&source, "source", "", "read-only image directory")
 		}
 		if err = f.Parse(args); err != nil {
 			return err
 		}
-		if f.NArg() > 0 || cmd == "migrate" && source == "" {
+		if f.NArg() > 0 || cmd == "import" && source == "" {
 			return errors.New(usage)
 		}
 		return s.Import(source, *dry, os.Stdout)
 	}
 	quota, err := strconv.ParseInt(env("QUOTA_BYTES", "0"), 10, 64)
 	if err != nil || quota < 0 {
-		return errors.New("invalid IMGROOST_QUOTA_BYTES")
+		return errors.New("invalid IMAGEFLOW_QUOTA_BYTES")
 	}
-	cfg := server.Config{AdminURL: env("ADMIN_URL", "http://127.0.0.1:"+port), PublicURL: env("PUBLIC_URL", ""), TrustedProxies: env("TRUSTED_PROXIES", ""), LegacyForm: env("LEGACY_FORM", "") == "1", HiddenPaths: env("HIDDEN_PATHS", "") == "1", Quota: quota, Version: version}
+	cfg := server.Config{AdminURL: env("ADMIN_URL", "http://127.0.0.1:"+port), PublicURL: env("PUBLIC_URL", ""), TrustedProxies: env("TRUSTED_PROXIES", ""), ImagePath: env("IMAGE_PATH", "/i/"), Quota: quota, Version: version}
 	h, err := s.Handler(cfg)
 	if err != nil {
 		return err
@@ -130,7 +137,7 @@ func run(args []string) error {
 	defer stop()
 	done := make(chan error, 1)
 	go func() { done <- srv.ListenAndServe() }()
-	slog.Info("ImgRoost", "version", version, "listen", srv.Addr)
+	slog.Info("ImageFlow", "version", version, "listen", srv.Addr)
 	select {
 	case e := <-done:
 		return e

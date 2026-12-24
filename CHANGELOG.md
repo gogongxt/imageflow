@@ -1,7 +1,14 @@
 # Changelog
 
+## 0.2.0 · ImageFlow
+
+- New product name, responsive web interface, dark mode, and public documentation built with NoteFlow.
+- Browser onboarding protected by a short-lived, single-use setup code issued on the server. No default credentials or public signup.
+- Optional two-factor authentication with local QR generation, verification before activation and one-time recovery codes. Changing credentials or second-factor settings revokes all other sessions and trusted devices.
+- Only the signed-in administrator can upload. Removed standalone upload credentials and third-party upload endpoints.
+- Import a directory with `imageflow import --source DIR`. Original paths and bytes are retained, including supported BMP files. Set `IMAGEFLOW_IMAGE_PATH` to `/i/`, `/` or a custom prefix.
+- **Upgrade:** use the new Compose file, `IMAGEFLOW_` configuration, `imageflow` service and `imageflow.db`. Restore a stopped backup to a separate directory first. Schema v2 retires old upload credentials and sessions. See [backup and upgrade](docs/backup.md).
+
 ## 0.1.0
 
-First public testing release. Single-admin Go server with mandatory TOTP, standalone SQLite storage, upload-only tokens, JPEG / PNG / GIF / WebP, thumbnails, date-based browsing, recycle bin, offline backups, integrity checks and an EasyImages import CLI. Linux amd64 and arm64. No automatic upgrade or online migration.
-
-Known limits: no APNG, BMP or SVG; 16 MiB and 16 megapixels per image. No automatic EXIF rotation. No automatic replication, off-site backup, or recovery of old PHP settings. File operations and SQLite are separate durability domains: verify with `doctor` after an unclean stop. Test migrations on a copy before changing DNS or proxy routing.
+Initial single-admin image server with SQLite storage, standalone CLI, thumbnails, date-based browsing, recycle bin, offline backups, integrity checks and multi-architecture Linux releases.

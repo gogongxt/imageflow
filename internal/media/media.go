@@ -1,4 +1,4 @@
-// Package media validates and transforms JPEG, PNG, GIF and WebP uploads.
+// Package media validates and transforms JPEG, PNG, BMP, GIF and WebP uploads.
 // Build with CGO_ENABLED=0 and -tags nodynamic to use only the transpiled Go
 // libwebp encoder, never a host shared library. Decoding always uses Go codecs.
 package media
@@ -14,6 +14,7 @@ import (
 	"io"
 
 	webpenc "github.com/gen2brain/webp"
+	"golang.org/x/image/bmp"
 	"golang.org/x/image/draw"
 )
 
@@ -157,6 +158,8 @@ func decode(data []byte, original bool) (image.Image, string, error) {
 			}
 		}
 		ext, config, decodePixels = "png", png.DecodeConfig, png.Decode
+	case bytes.HasPrefix(data, []byte("BM")):
+		ext, config, decodePixels = "bmp", bmp.DecodeConfig, bmp.Decode
 	case bytes.HasPrefix(data, []byte("GIF")):
 		img, err := decodeGIF(data, original)
 		return img, "gif", err

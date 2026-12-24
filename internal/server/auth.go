@@ -13,9 +13,9 @@ import (
 
 func (a *app) cookieName(kind string) string {
 	if a.secure {
-		return "__Host-ir-" + kind
+		return "__Host-if-" + kind
 	}
-	return "ir-" + kind
+	return "if-" + kind
 }
 func (a *app) cookie(r *http.Request, kind string) []byte {
 	c, e := r.Cookie(a.cookieName(kind))
@@ -44,11 +44,11 @@ func (a *app) protect(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, csrf, ok := a.current(r)
 		if !ok {
-			fail(w, 401, "请重新登录")
+			fail(w, 401, "Sign in again.", "请重新登录")
 			return
 		}
 		if r.Method == "POST" && subtle.ConstantTimeCompare([]byte(csrf), []byte(r.Header.Get("X-CSRF-Token"))) != 1 {
-			fail(w, 403, "请刷新页面后重试")
+			fail(w, 403, "Refresh the page and try again.", "请刷新页面后重试")
 			return
 		}
 		next(w, r)
@@ -56,7 +56,12 @@ func (a *app) protect(next http.HandlerFunc) http.HandlerFunc {
 }
 func (a *app) sessionInfo(w http.ResponseWriter, r *http.Request) {
 	user, csrf, ok := a.current(r)
-	v := response{"authenticated": ok, "maxBytes": MaxBytes, "totp": true, "version": a.Version}
+	var exists, enabled bool
+	if err := a.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM admin),EXISTS(SELECT 1 FROM admin WHERE secret!='')`).Scan(&exists, &enabled); err != nil {
+		internal(w, err)
+		return
+	}
+	v := response{"authenticated": ok, "maxBytes": MaxBytes, "totp": enabled, "setupRequired": !exists, "version": a.Version}
 	if ok {
 		v["user"] = user
 		v["csrf"] = csrf
@@ -66,30 +71,22 @@ func (a *app) sessionInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 type credentials struct {
-	User, Password, Code, Name string
-	Remember                   bool
+	User, Password, Code string
+	Remember             bool
 }
 
 func (a *app) verifyPassword(w http.ResponseWriter, r *http.Request, in credentials, login bool) (string, bool) {
-	if !a.attempts.allow(a.ip(r)) {
-		fail(w, 429, "尝试过多，请在 5 分钟后重试")
-		return "", false
-	}
-	select {
-	case a.passwords <- struct{}{}:
-		defer func() { <-a.passwords }()
-	default:
-		fail(w, 429, "请稍后重试")
-		return "", false
-	}
 	var user, secret string
 	var salt, hash []byte
-	if e := a.db.QueryRow("SELECT user,salt,password,secret FROM admin").Scan(&user, &salt, &hash, &secret); e != nil {
+	if e := a.db.QueryRow("SELECT user,salt,password,secret FROM admin").Scan(&user, &salt, &hash, &secret); errors.Is(e, sql.ErrNoRows) {
+		fail(w, 409, "Complete setup first.", "请先完成初始设置")
+		return "", false
+	} else if e != nil {
 		internal(w, e)
 		return "", false
 	}
 	if subtle.ConstantTimeCompare(hash, passwordHash(in.Password, salt)) != 1 || login && user != in.User {
-		fail(w, 401, "凭证无效")
+		fail(w, 401, "Invalid credentials.", "凭证无效")
 		return "", false
 	}
 	return secret, true
@@ -133,6 +130,10 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	if !parse(w, r, &in) {
 		return
 	}
+	if !a.beginAccount(w, r, false) {
+		return
+	}
+	defer a.account.Unlock()
 	secret, ok := a.verifyPassword(w, r, in, true)
 	if !ok {
 		return
@@ -143,23 +144,19 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		internal(w, e)
 		return
 	}
-	if trusted == 0 && in.Code == "" {
+	if secret != "" && trusted == 0 && in.Code == "" {
 		send(w, 202, response{"needCode": true})
 		return
 	}
-	agent := r.UserAgent()
-	if len(agent) > 180 {
-		agent = agent[:180]
-	}
+	agent := userAgent(r)
 	session, remember := random(32), random(32)
-	const loginTTL = 12 * 3600
 	const deviceTTL = 24 * 3600
 	e := a.transaction(func(tx *sql.Tx) error {
-		if trusted == 0 {
+		if secret != "" && trusted == 0 {
 			if err := checkFactor(tx, secret, strings.TrimSpace(in.Code)); err != nil {
 				return err
 			}
-		} else {
+		} else if secret != "" {
 			var n int
 			if err := tx.QueryRow("SELECT count(*) FROM sessions WHERE hash=? AND kind='device' AND expires>?", device, now()).Scan(&n); err != nil {
 				return err
@@ -171,16 +168,15 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec("DELETE FROM sessions WHERE expires<=? OR hash=?", now(), a.cookie(r, "session")); err != nil {
 			return err
 		}
-		if in.Remember && trusted == 0 {
+		if secret != "" && in.Remember && trusted == 0 {
 			if _, err := tx.Exec("INSERT INTO sessions(hash,kind,agent,expires,csrf) VALUES(?,'device',?,?,'')", digest(remember), agent, now()+deviceTTL); err != nil {
 				return err
 			}
 		}
-		_, err := tx.Exec("INSERT INTO sessions(hash,kind,agent,expires,csrf) VALUES(?,'session',?,?,?)", digest(session), agent, now()+loginTTL, random(32))
-		return err
+		return saveSession(tx, session, agent)
 	})
 	if errors.Is(e, errCode) {
-		fail(w, 401, "动态验证码或恢复码无效，已使用的验证码不能重复使用")
+		fail(w, 401, "Enter a valid, unused authenticator or recovery code.", "动态验证码或恢复码无效，已使用的验证码不能重复使用")
 		return
 	}
 	if e != nil {
@@ -188,7 +184,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.setCookie(w, "session", session, loginTTL)
-	if in.Remember && trusted == 0 {
+	if secret != "" && in.Remember && trusted == 0 {
 		a.setCookie(w, "device", remember, deviceTTL)
 	}
 	success(w)
@@ -206,6 +202,10 @@ func (a *app) revokeAll(w http.ResponseWriter, r *http.Request) {
 	if !parse(w, r, &in) {
 		return
 	}
+	if !a.beginAccount(w, r, true) {
+		return
+	}
+	defer a.account.Unlock()
 	if _, ok := a.verifyPassword(w, r, in, false); !ok {
 		return
 	}
@@ -246,60 +246,6 @@ func (a *app) revoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, e := a.db.Exec("DELETE FROM sessions WHERE id=?", in.ID); e != nil {
-		internal(w, e)
-		return
-	}
-	success(w)
-}
-func (a *app) tokens(w http.ResponseWriter, r *http.Request) {
-	rows, e := a.db.Query("SELECT id,name,created FROM tokens ORDER BY id DESC")
-	if e != nil {
-		internal(w, e)
-		return
-	}
-	defer rows.Close()
-	items := []response{}
-	for rows.Next() {
-		var id, created int64
-		var name string
-		if e = rows.Scan(&id, &name, &created); e != nil {
-			internal(w, e)
-			return
-		}
-		items = append(items, response{"id": id, "name": name, "created": created})
-	}
-	if e = rows.Err(); e != nil {
-		internal(w, e)
-		return
-	}
-	send(w, 200, response{"items": items})
-}
-func (a *app) newToken(w http.ResponseWriter, r *http.Request) {
-	var in credentials
-	if !parse(w, r, &in) {
-		return
-	}
-	in.Name = strings.TrimSpace(in.Name)
-	if len(in.Name) == 0 || len(in.Name) > 128 {
-		fail(w, 400, "名称应为 1–128 字节")
-		return
-	}
-	if _, ok := a.verifyPassword(w, r, in, false); !ok {
-		return
-	}
-	key := random(32)
-	if _, e := a.db.Exec("INSERT INTO tokens(name,hash,created) VALUES(?,?,?)", in.Name, digest(key), now()); e != nil {
-		internal(w, e)
-		return
-	}
-	send(w, 200, response{"token": key})
-}
-func (a *app) revokeToken(w http.ResponseWriter, r *http.Request) {
-	var in struct{ ID int64 }
-	if !parse(w, r, &in) {
-		return
-	}
-	if _, e := a.db.Exec("DELETE FROM tokens WHERE id=?", in.ID); e != nil {
 		internal(w, e)
 		return
 	}

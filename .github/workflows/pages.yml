@@ -1,0 +1,59 @@
+name: NoteFlow documentation
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'site.config.docs.mjs', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['docs/**', 'site.config.docs.mjs', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: gogongxt/noteflow
+          ref: 3bb7275f7f1829c184e95c5e777c149718246aa0 # v0.9.2
+          path: .noteflow
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install NoteFlow and Pandoc
+        run: |
+          npm ci --ignore-scripts --no-audit --prefix .noteflow
+          curl --retry 3 -fsSL https://github.com/jgm/pandoc/releases/download/3.13/pandoc-3.13-linux-amd64.tar.gz -o "$RUNNER_TEMP/pandoc.tar.gz"
+          echo "38aa33b325a2bc96a4c39409631212db55702f564250bcdbead180b3bf646389  $RUNNER_TEMP/pandoc.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/pandoc.tar.gz" -C "$RUNNER_TEMP" pandoc-3.13/bin/pandoc
+          echo "PANDOC_BIN=$RUNNER_TEMP/pandoc-3.13/bin/pandoc" >> "$GITHUB_ENV"
+      - name: Build public documentation only
+        run: |
+          test -f docs/README.md
+          .noteflow/start.sh lint --config "$PWD/site.config.docs.mjs"
+          .noteflow/start.sh check --config "$PWD/site.config.docs.mjs" --public-only
+          test -s dist/docs/index.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name != 'pull_request'
+        with:
+          path: dist/docs
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

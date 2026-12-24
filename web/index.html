@@ -1,16 +1,17 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
-  <title>ImgRoost · 私人图床</title>
+  <title>ImageFlow</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
+  <noscript>ImageFlow requires JavaScript. <span lang="zh-CN">请启用 JavaScript 以使用图床。</span></noscript>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs>
       <path id="upload" d="M12 16V3m-5 5 5-5 5 5M4 14v5q0 2 2 2h12q2 0 2-2v-5"/>
@@ -28,120 +29,206 @@
       <path id="next" d="M9 5l7 7-7 7"/>
       <path id="undo" d="M3 5v6h6m-6 0 4-4a8 8 0 11-1 11"/>
       <path id="adjust" d="M3 7h8m5 0h5M3 17h4m5 0h9M11 5h5v4h-5zM7 15h5v4H7z"/>
-      <path id="tree" d="M-2 0v-10h-12l7-12h-4l7-12h-4l8-18 8 18H4l7 12H7l7 12H2V0z"/>
-      <g id="pines"><use href="#tree"/><use href="#tree" transform="translate(18 3) scale(.7)"/><use href="#tree" transform="translate(34 0) scale(1.2)"/><use href="#tree" transform="translate(50 -3) scale(.8)"/></g>
-      <symbol id="lake" viewBox="0 0 580 380" preserveAspectRatio="xMidYMax slice">
-        <circle cx="352" cy="147" r="81" fill="#f29b5e"/>
-        <path fill="var(--cloud)" d="M210 124q5-12 28-12 27-41 65-2 22-5 43 14zm158-40q8-10 24-9 24-35 60-4 23-1 34 13zM89 169q15-15 47-13 24-34 58-4 30-3 53 17z"/>
-        <path fill="var(--ridge)" d="M0 267l95-39 48-6 98-55 55 40 24-2 64-44 57 27 70-64 69 40v216H0z"/>
-        <path fill="var(--hill)" d="M0 259l65-17 78-37 49 6 84 32 68-17 47-32 87 12 102-43v217H0z"/>
-        <path fill="var(--water)" d="M0 249h580v131H0z"/>
-        <path fill="var(--cloud)" d="M235 255h155l-87 4 58 4-110 3 73 4-84 5 67 2-85 8 57 3-85 9 42 1-97 13 81-16-55-1 71-14-57 1 81-8-37-3 60-9z"/>
-        <g fill="var(--forest)">
-          <use href="#pines" transform="translate(429 251) scale(.64)"/><use href="#pines" transform="translate(472 242)"/><use href="#pines" transform="translate(523 230) scale(1.6)"/>
-          <path d="M331 259l52-13 42 1 60-19 95-14v45zM0 217l139 19 62 28 52 5H0z"/>
+      <g id="copy"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5q0-2-2-2H5q-2 0-2 2v9q0 2 2 2"/></g>
+      <path id="download" d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/>
+      <g id="profile"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0116 0v2z"/></g>
+      <path id="spark" d="M0-21Q1-1 17 0 1 1 0 21-1 1-17 0-1-1 0-21Z"/>
+      <linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#82b9ff"/><stop offset=".75" stop-color="#ffedcc"/></linearGradient>
+      <linearGradient id="shore" x2="1" y2=".5"><stop stop-color="#63e1e0"/><stop offset="1" stop-color="#4481ed"/></linearGradient>
+      <linearGradient id="stream" x2="1" y2=".2"><stop stop-color="#8385ff"/><stop offset=".64" stop-color="#4b61ed"/><stop offset="1" stop-color="#3638b5"/></linearGradient>
+      <clipPath id="frame"><rect x="185" y="88" width="235" height="164" rx="13"/></clipPath>
+      <symbol id="flow" viewBox="0 0 600 400" preserveAspectRatio="xMaxYMax meet">
+        <path d="M0 238C190 161 218 377 600 96V400H0Z" fill="url(#shore)" opacity=".3"/>
+        <path d="M0 282C271 109 387 409 600 179V400H0Z" fill="url(#stream)" opacity=".5"/>
+        <g fill="none" stroke="var(--spark)" stroke-width="1.6" opacity=".75">
+          <path d="M42 190C166 71 418 364 600 90M39 224C180 122 418 379 600 118"/>
+          <circle cx="114" cy="104" r="7"/><circle cx="501" cy="185" r="5"/>
         </g>
-        <g fill="var(--near)">
-          <use href="#pines" transform="translate(354 350) scale(1.1)"/><use href="#pines" transform="translate(424 333) scale(1.65)"/><use href="#pines" transform="translate(509 316) scale(2.4)"/>
-          <path d="M580 265l-108 46-77 14-38 17-76 6-93 32h392z"/>
+        <use href="#spark" x="452" y="47" fill="var(--spark)"/>
+        <use href="#spark" transform="translate(145 52)scale(.62)" fill="#ffae69"/>
+        <use href="#spark" transform="translate(497 89)scale(.5)" fill="#57c7d7"/>
+        <g transform="rotate(13 338 182)">
+          <rect x="220" y="72" width="248" height="203" rx="22" fill="#6884ef"/>
+          <rect x="220" y="65" width="248" height="203" rx="22" fill="#f7fbff"/>
+          <rect x="232" y="77" width="224" height="160" rx="13" fill="#a7a8fd"/>
+          <path d="M271 209q93-78 185-53v80H271" fill="#8063e4"/>
         </g>
-        <path d="M150 80q17 1 28 15 7-18 24-21m4-22q11 1 16 7 4-8 14-12m-13 53q7 0 12 6 3-6 11-9" fill="none" stroke="var(--near)" stroke-width="3" stroke-linecap="round"/>
+        <g transform="rotate(-10 299 192)">
+          <rect x="169" y="79" width="266" height="225" rx="23" fill="#5d6def"/>
+          <rect x="169" y="73" width="266" height="225" rx="23" fill="#fff"/>
+          <g clip-path="url(#frame)">
+            <rect x="185" y="88" width="235" height="164" fill="url(#dawn)"/>
+            <circle cx="253" cy="153" r="34" fill="#ffae5d"/>
+            <path fill="#fff" d="M275 143q4-6 17-5 12-19 31-1 16-1 22 6z"/>
+            <path fill="#7ca6ed" d="M185 196l39-26 50 21 60-37 30 19 56-37v116H185z"/>
+            <path fill="url(#shore)" d="M185 166q82 31 112 28 39-6 123-25v83H185z"/>
+            <path fill="url(#stream)" d="M185 217C263 250 332 177 420 183v69H185z"/>
+          </g>
+        </g>
+        <path d="M0 253C213 367 315 190 600 305V400H0Z" fill="url(#shore)"/>
+        <path d="M0 321C253 200 367 462 600 225V400H0Z" fill="url(#stream)"/>
+        <path d="M0 349C202 252 328 479 600 287V400H0Z" fill="#7a8eff"/>
+        <path d="M0 371C177 291 434 419 600 328V400H0Z" fill="url(#shore)"/>
+        <g fill="none" stroke="#fff" opacity=".7" stroke-width="1.6">
+          <path d="M0 303C187 225 425 477 600 260M0 360C135 230 406 419 600 213"/>
+        </g>
+        <use href="#spark" x="134" y="253" fill="white"/>
+        <use href="#spark" transform="translate(444 325)scale(.7)" fill="#ffda88"/>
       </symbol>
     </defs>
   </svg>
   <header><div class="bar">
-    <a class="brand" href="#home"><img src="/logo.svg" alt="" width="36" height="36">ImgRoost</a>
-    <nav id="nav" hidden aria-label="主要导航">
-      <a href="#home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#upload"/></svg>上传</a>
-      <a href="#gallery"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#photos"/></svg>图库</a>
-      <a href="#trash"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#bin"/></svg>回收站</a>
-      <a href="#security"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg>安全</a>
+    <a class="brand" href="#home"><img src="/logo.svg" alt="" width="36" height="36">ImageFlow</a>
+    <nav id="nav" hidden data-label="nav">
+      <a href="#home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#upload"/></svg><span data-i18n="upload"></span></a>
+      <a href="#gallery"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#photos"/></svg><span data-i18n="gallery"></span></a>
+      <a href="#trash"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#bin"/></svg><span data-i18n="trash"></span></a>
+      <a href="#security"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg><span data-i18n="security"></span></a>
     </nav>
     <div class="tools">
-      <button class="quiet square" id="theme" aria-label="切换深浅色"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#moon"/></svg></button>
+      <button class="quiet" id="language" type="button"></button>
+      <button class="quiet square" id="theme"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#moon"/></svg></button>
       <span id="account" hidden></span>
-      <button class="quiet square" id="logout" hidden title="退出登录" aria-label="退出登录"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#exit"/></svg></button>
+      <button class="quiet square" id="logout" hidden data-title="signOut" data-label="signOut"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#exit"/></svg></button>
     </div>
   </div></header>
   <main>
-    <div class="placeholder" id="loading"><noscript>请启用 JavaScript 以使用图床。</noscript>正在连接…</div>
+    <div class="placeholder" id="loading"><span data-i18n="connecting"></span></div>
     <section id="auth" class="panel" hidden>
-      <div class="poster"><div class="eyebrow">IMGROOST &nbsp;/&nbsp; 私人图床</div><h1>让影像，有处可栖。</h1><svg aria-hidden="true"><use href="#lake"/></svg></div>
-      <form id="login">
-        <h2>登录图床</h2>
-        <label>用户名<input name="user" required autocomplete="username" placeholder="请输入用户名"></label>
-        <label>密码<input name="password" type="password" required autocomplete="current-password" placeholder="请输入密码"></label>
-        <label id="otp" hidden>动态验证码或一次性恢复码<input name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"></label>
-        <label id="trust" class="check" hidden><input type="checkbox" name="remember">在此设备上信任 24 小时</label>
+      <div class="poster">
+        <div class="eyebrow">IMAGEFLOW</div>
+        <h1 data-i18n="poster"></h1>
+        <p data-i18n="tagline"></p>
+        <svg aria-hidden="true"><use href="#flow"/></svg>
+      </div>
+      <form id="login" method="post" hidden>
+        <h2 data-i18n="welcome"></h2><p data-i18n="signInInfo"></p>
+        <label><span data-i18n="user"></span><input name="user" required autocomplete="username" autocapitalize="none" spellcheck="false" data-placeholder="enterUser"></label>
+        <label><span data-i18n="password"></span><input name="password" type="password" required autocomplete="current-password" data-placeholder="enterPassword"></label>
+        <label id="otp" hidden><span data-i18n="code"></span><input name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"></label>
+        <label id="trust" class="check" hidden><input type="checkbox" name="remember"><span data-i18n="remember"></span></label>
         <p role="alert" hidden></p>
-        <button class="primary">登录</button>
+        <button class="primary" data-i18n="signIn"></button>
+      </form>
+      <form id="setup" method="post" hidden>
+        <ol class="steps" data-label="steps">
+          <li aria-current="step"><span>1</span><span data-i18n="createAccount"></span></li><li><span>2</span><span data-i18n="secondStep"></span></li>
+        </ol>
+        <div id="credentials">
+          <h2 data-i18n="welcomeSetup"></h2>
+          <p data-i18n="setupInfo"></p>
+          <div class="command"><code>docker compose exec imageflow /imageflow setup-code</code><button type="button" id="copy-command" class="quiet square" data-title="copyCommand" data-label="copyCommand"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#copy"/></svg></button></div>
+          <label><span data-i18n="setupCode"></span><input name="setupCode" required autocomplete="off" autocapitalize="none" spellcheck="false" data-placeholder="pasteCode"></label>
+          <label><span data-i18n="user"></span><input name="user" required autocomplete="username" autocapitalize="none" spellcheck="false" data-placeholder="newUser"></label>
+          <div class="pair">
+            <label><span data-i18n="password"></span><input type="password" name="password" required autocomplete="new-password" data-placeholder="length"></label>
+            <label><span data-i18n="confirmPassword"></span><input type="password" name="confirmPassword" required autocomplete="new-password" data-placeholder="repeatPassword"></label>
+          </div>
+          <button class="primary" id="setup-next"><span data-i18n="next"></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#next"/></svg></button>
+        </div>
+        <div id="setup-choice" hidden>
+          <div class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg></div>
+          <h2 tabindex="-1" data-i18n="moreSecurity"></h2>
+          <p data-i18n="chooseInfo"></p>
+          <button type="button" class="primary" id="setup-enable" data-i18n="recommend"></button>
+          <button type="button" id="setup-skip" data-i18n="skip"></button>
+        </div>
+        <div id="setup-verify" hidden>
+          <h2 tabindex="-1" data-i18n="bind"></h2>
+          <p data-i18n="bindInfo"></p>
+          <div id="setup-enrollment"></div>
+          <button id="setup-finish" class="primary" data-i18n="finish"></button>
+        </div>
+        <p role="alert" hidden></p>
+        <button type="button" class="quiet" id="setup-back" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#back"/></svg><span data-i18n="back"></span></button>
       </form>
     </section>
     <section id="home" hidden>
-      <div class="heading"><h1>上传图片</h1><span id="limit"></span></div>
+      <div class="heading"><h1 data-i18n="uploadImages"></h1><span id="limit"></span></div>
       <div class="panel">
         <div id="drop">
-          <svg class="landscape" aria-hidden="true"><use href="#lake"/></svg>
-          <div class="intro"><h2>拖放图片到这里</h2>
-            <p>支持一次上传多张，也可以直接粘贴 <kbd id="shortcut">Ctrl + V</kbd></p>
+          <svg class="landscape" aria-hidden="true"><use href="#flow"/></svg>
+          <div class="intro"><h2 data-i18n="drop"></h2>
+            <p><span data-i18n="paste"></span> <kbd id="shortcut">Ctrl + V</kbd></p>
             <input id="files" type="file" accept="image/*" multiple hidden>
-            <button id="choose" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/></svg>选择图片</button>
+            <button id="choose" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/></svg><span data-i18n="choose"></span></button>
           </div>
         </div>
         <div class="options">
-          <div class="setting"><span id="formats"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#adjust"/></svg>输出格式</span>
+          <div class="setting"><span id="formats"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#adjust"/></svg><span data-i18n="format"></span></span>
             <div role="radiogroup" aria-labelledby="formats" class="segments">
-              <label><input type="radio" name="format" value="original" checked><span>原图</span></label>
+              <label><input type="radio" name="format" value="original" checked><span data-i18n="original"></span></label>
               <label><input type="radio" name="format" value="jpeg"><span>JPEG</span></label>
               <label><input type="radio" name="format" value="webp"><span>WebP</span></label>
               <label><input type="radio" name="format" value="png"><span>PNG</span></label>
             </div>
           </div>
-          <label class="setting" id="quality-line" hidden>画质<input id="quality" type="range" min="1" max="100" value="85"><output for="quality">85</output></label>
+          <label class="setting" id="quality-line" hidden><span data-i18n="quality"></span><input id="quality" type="range" min="1" max="100" value="85"><output for="quality">85</output></label>
         </div>
       </div>
-      <div class="heading sub"><h2>上传记录 <span id="count"></span></h2><button class="quiet" id="clear" hidden>清除已完成</button></div>
+      <p id="privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg><span data-i18n="privacy"></span></p>
+      <div class="heading sub"><h2><span data-i18n="history"></span> <span id="count" aria-live="polite"></span></h2><button class="quiet" id="clear" hidden data-i18n="clear"></button></div>
       <div id="queue" class="panel"></div>
-      <div id="empty-queue" class="placeholder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#chain"/></svg>上传后，可在这里复制链接或 Markdown<br>图片直链公开可读，原图保留位置等元数据。</div>
+      <div id="empty-queue" class="placeholder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#chain"/></svg><span data-i18n="emptyQueue"></span></div>
     </section>
     <section id="library" hidden>
-      <div class="heading"><h1></h1><span id="total"></span></div>
-      <div class="date-filter"><label>按月筛选 <input type="month" id="month" placeholder="YYYY-MM"></label><button class="quiet" id="all-months">全部月份</button></div>
+      <div class="heading"><h1></h1><span id="total" aria-live="polite"></span></div>
+      <div class="date-filter"><label><span data-i18n="month"></span> <input type="month" id="month" placeholder="YYYY-MM" pattern="[0-9]{4}-(0[1-9]|1[0-2])"></label><button class="quiet" id="all-months" data-i18n="allMonths"></button></div>
       <div id="groups"></div>
       <div id="pages"></div>
     </section>
     <section id="security" hidden>
-      <div class="heading"><h1>安全管理</h1><span id="factor"></span></div>
+      <div class="heading"><h1 data-i18n="accountSecurity"></h1></div>
+      <div class="security-grid">
+        <section class="panel management">
+          <div class="heading"><h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#profile"/></svg><span data-i18n="account"></span></h2></div>
+          <strong id="username"></strong>
+          <p data-i18n="accountNote"></p>
+          <button id="edit-account" data-i18n="edit"></button>
+        </section>
+        <section class="panel management">
+          <div class="heading"><h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg><span data-i18n="totp"></span></h2></div>
+          <strong id="factor"></strong>
+          <p id="factor-info"></p>
+          <button id="toggle-totp"></button>
+        </section>
+      </div>
       <section class="panel management">
-        <div class="heading"><h2>API 令牌</h2><button id="create" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/></svg>创建令牌</button></div>
-        <p>用于外部工具上传图片。请为每个工具单独创建令牌。</p>
-        <div id="tokens"></div>
-      </section>
-      <section class="panel management">
-        <div class="heading"><h2>会话与设备</h2><button class="danger" id="revoke-all">全部撤销</button></div>
-        <p>撤销会话将退出对应登录；撤销设备后，下次登录需重新验证。</p>
+        <div class="heading"><h2 data-i18n="devices"></h2><button class="danger" id="revoke-all" data-i18n="revokeAll"></button></div>
+        <p data-i18n="deviceInfo"></p>
         <div id="devices"></div>
       </section>
     </section>
   </main>
-  <footer>ImgRoost <span id="version"></span> · <a href="https://github.com/gogongxt/imgroost" target="_blank" rel="noopener noreferrer">源代码 ↗</a></footer>
+  <footer>ImageFlow <span id="version"></span><a href="https://gogongxt.github.io/imageflow/" target="_blank" rel="noopener noreferrer" data-i18n="docs"></a><a href="https://github.com/gogongxt/imageflow" target="_blank" rel="noopener noreferrer" data-i18n="source"></a></footer>
   <dialog id="preview" aria-labelledby="caption">
     <div class="stage">
-      <button class="square close" title="关闭" aria-label="关闭"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#x"/></svg></button>
-      <button class="square" id="prev" title="上一张" aria-label="上一张"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#back"/></svg></button>
+      <button class="square close" data-title="close" data-label="close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#x"/></svg></button>
+      <button class="square" id="prev" data-title="prevImage" data-label="prevImage"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#back"/></svg></button>
       <img alt="">
-      <button class="square" id="next-image" title="下一张" aria-label="下一张"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#next"/></svg></button>
+      <button class="square" id="next-image" data-title="nextImage" data-label="nextImage"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#next"/></svg></button>
     </div>
     <div class="row"><div class="details"><strong id="caption"></strong><small></small></div><div class="actions"></div></div>
   </dialog>
   <dialog id="prompt" aria-labelledby="question">
-    <form id="confirm">
+    <form id="confirm" method="post">
       <h2 id="question"></h2>
       <p id="message"></p>
       <div id="fields"></div>
       <p role="alert" hidden></p>
-      <div class="buttons"><button class="close quiet" type="button">取消</button><button id="submit" class="primary">确定</button></div>
+      <div class="buttons"><button class="close quiet" type="button" data-i18n="cancel"></button><button id="submit" class="primary" data-i18n="confirm"></button></div>
     </form>
+  </dialog>
+  <dialog id="recovery" aria-labelledby="save-title" aria-describedby="save-info">
+    <div class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg></div>
+    <h2 id="save-title" data-i18n="saveCodes"></h2>
+    <p id="save-info" data-i18n="recoveryInfo"></p>
+    <div id="recovery-codes"></div>
+    <div class="pair">
+      <button id="copy-recovery"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#copy"/></svg><span data-i18n="copyAll"></span></button>
+      <button id="download-recovery"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#download"/></svg><span data-i18n="download"></span></button>
+    </div>
+    <button id="recovery-done" class="primary" data-i18n="saved"></button>
   </dialog>
   <div id="notice" role="status" popover="manual"></div>
 </body>

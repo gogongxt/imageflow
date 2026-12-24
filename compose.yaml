@@ -1,6 +1,6 @@
 services:
-  imgroost:
-    image: ${IMGROOST_IMAGE:-ghcr.io/gogongxt/imgroost:0.1.0}
+  imageflow:
+    image: ${IMAGEFLOW_IMAGE:-ghcr.io/gogongxt/imageflow:0.2.0}
     restart: unless-stopped
     user: "10001:10001"
     read_only: true
@@ -8,7 +8,7 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
     ports:
-      - "127.0.0.1:${IMGROOST_HOST_PORT:-61022}:8080"
+      - "127.0.0.1:${IMAGEFLOW_HOST_PORT:-61022}:8080"
     volumes:
       - type: bind
         source: ./data
@@ -19,12 +19,11 @@ services:
       - /tmp:size=32m,noexec,nosuid,nodev
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      IMGROOST_ADMIN_URL: ${IMGROOST_ADMIN_URL:-http://127.0.0.1:61022}
-      IMGROOST_PUBLIC_URL: ${IMGROOST_PUBLIC_URL:-}
-      IMGROOST_TRUSTED_PROXIES: ${IMGROOST_TRUSTED_PROXIES:-}
-      IMGROOST_HIDDEN_PATHS: ${IMGROOST_HIDDEN_PATHS:-0}
-      IMGROOST_LEGACY_FORM: ${IMGROOST_LEGACY_FORM:-0}
-      IMGROOST_QUOTA_BYTES: ${IMGROOST_QUOTA_BYTES:-0}
+      IMAGEFLOW_ADMIN_URL: ${IMAGEFLOW_ADMIN_URL:-http://127.0.0.1:61022}
+      IMAGEFLOW_PUBLIC_URL: ${IMAGEFLOW_PUBLIC_URL:-}
+      IMAGEFLOW_TRUSTED_PROXIES: ${IMAGEFLOW_TRUSTED_PROXIES:-}
+      IMAGEFLOW_IMAGE_PATH: ${IMAGEFLOW_IMAGE_PATH:-/i/}
+      IMAGEFLOW_QUOTA_BYTES: ${IMAGEFLOW_QUOTA_BYTES:-0}
     mem_limit: 768m
     cpus: 2
     pids_limit: 128

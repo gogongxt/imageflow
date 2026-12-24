@@ -1,5 +1,5 @@
 {
-  "name": "imgroost-web",
+  "name": "imageflow-web",
   "private": true,
   "scripts": {
     "build": "tsc --target es2022 --lib dom,dom.iterable,es2022 --strict web/app.ts",

@@ -1,9 +1,0 @@
-title: ImgRoost
-lang: zh-CN
-plugins:
-  - jekyll-relative-links
-defaults:
-  - scope:
-      path: ""
-    values:
-      layout: default

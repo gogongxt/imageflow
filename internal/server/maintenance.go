@@ -13,14 +13,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gogongxt/imgroost/internal/media"
+	"github.com/gogongxt/imageflow/internal/media"
 )
 
 // Maintenance and serving share an exclusive process lock. No online copy of a live database.
 func (s *Store) Backup(out io.Writer) error {
 	gz := gzip.NewWriter(out)
 	tw := tar.NewWriter(gz)
-	for _, name := range []string{"imgroost.db", "images", "trash"} {
+	for _, name := range []string{dbName, "images", "trash"} {
 		err := fs.WalkDir(s.root.FS(), name, func(p string, d fs.DirEntry, e error) error {
 			if e != nil {
 				return e
