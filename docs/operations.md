@@ -14,7 +14,7 @@ IMGROOST_QUOTA_BYTES=10737418240
 TZ=Asia/Shanghai
 ```
 
-运行 `docker compose up -d --wait`。参考 [nginx.conf](../deploy/nginx.conf) 配置宿主机 HTTPS，先替换域名、端口和证书路径。推荐只允许 VPN 或指定来源访问管理域。管理站和图片站可反代到同一个端口，**保留原始 Host**。不要把图片域 Host 改写成管理域；不要静态公开 `data`。最外层可信代理必须覆盖 `X-Real-IP`；如使用 CDN，需另行配置可信来源，仅放行 CDN 或 VPN 回源。关闭会记录请求正文及认证头的调试日志。
+运行 `docker compose up -d --wait`。参考 [nginx.conf](https://github.com/gogongxt/imgroost/blob/main/deploy/nginx.conf) 配置宿主机 HTTPS，先替换域名、端口和证书路径。推荐只允许 VPN 或指定来源访问管理域。管理站和图片站可反代到同一个端口，**保留原始 Host**。不要把图片域 Host 改写成管理域；不要静态公开 `data`。最外层可信代理必须覆盖 `X-Real-IP`；如使用 CDN，需另行配置可信来源，仅放行 CDN 或 VPN 回源。关闭会记录请求正文及认证头的调试日志。
 
 - URL 只允许域名和可选端口，不带路径，非回环地址必须用 HTTPS。`IMGROOST_PUBLIC_URL` 留空为单域名模式。不自动重写之前已复制出去的链接。公开图片为 `/i/<相对路径>`；不同域名时管理域不提供该路径。
 - `IMGROOST_TRUSTED_PROXIES` 默认为空，只信任 TCP 对端。按实际 Docker 网关填写反代地址（可用逗号分隔 IP 或窄 CIDR），不要由示例猜测。未配置时同一代理的请求共享限额。登录和敏感口令确认共用每 5 分钟每 IP 15 次、全局 120 次内存计数，重启会清空。反代也应限制连接、请求体和频率。

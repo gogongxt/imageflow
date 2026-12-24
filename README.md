@@ -1,5 +1,7 @@
 # ImgRoost
 
+[使用文档](https://gogongxt.github.io/imgroost/) · [版本下载](https://github.com/gogongxt/imgroost/releases) · [私密安全报告](https://github.com/gogongxt/imgroost/security/advisories/new)
+
 一个人管理、公开外链的自托管图床。一个 Go 程序、一份 SQLite 索引、一个普通图片目录。不依赖 PHP、外部数据库或 CDN。
 
 ![ImgRoost 上传界面](docs/upload.png)

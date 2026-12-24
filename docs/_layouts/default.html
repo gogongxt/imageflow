@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ page.title | default: '文档' | escape }} · ImgRoost</title>
+  <style>
+    :root { color-scheme: light dark; --paper:#f7f8f5; --ink:#172f2d; --accent:#176257; --edge:#d7ded7; --code:#eaf0eb }
+    @media(prefers-color-scheme:dark) { :root { --paper:#112421; --ink:#d6e7df; --accent:#97d8c2; --edge:#395b54; --code:#1f3834 } }
+    body { background:var(--paper); color:var(--ink); max-width:880px; padding:0 5vw 48px; margin:auto; font:17px/1.85 system-ui,sans-serif; overflow-wrap:anywhere }
+    a { color:var(--accent); text-underline-offset:4px } nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; padding:20px 0; border-bottom:1px solid var(--edge) }
+    nav a { text-decoration:none; font-weight:550 } nav a:first-child { font-size:24px; letter-spacing:-1px; margin-right:auto }
+    h1,h2 { line-height:1.4; margin:1.6em 0 .7em } img { max-width:100%; border-radius:18px; border:1px solid var(--edge) }
+    pre, code { background:var(--code); border-radius:5px; font-size:.92em } pre { padding:1em; overflow:auto; border-radius:12px } pre code { font-size:1em }
+  </style>
+</head>
+<body>
+  <nav><a href="./">ImgRoost</a><a href="operations.html">部署</a><a href="migration.html">迁移</a><a href="https://github.com/gogongxt/imgroost/releases">下载</a><a href="https://github.com/gogongxt/imgroost">GitHub ↗</a></nav>
+  <main>{{ content }}</main>
+</body>
+</html>
