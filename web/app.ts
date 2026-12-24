@@ -99,7 +99,7 @@ const messages = {
   clear: ["清除已完成", "Clear finished"],
   processing: ["处理中…", "Processing…"],
   progress: ["上传中 {0}%", "Uploading {0}%"],
-  interrupted: ["连接中断，请重新上传", "Connection lost. Please upload again."],
+  interrupted: ["连接中断，重试前请先在图库确认是否已上传", "Connection lost. Check Gallery before retrying."],
   uploadFailed: ["上传失败 ({0})", "Upload failed ({0})"],
   queued: ["等待上传 · {0}", "Queued · {0}"],
   tooLarge: ["超过单张上限 {0}", "Exceeds the {0} limit"],
@@ -108,6 +108,7 @@ const messages = {
   uploaded: ["上传完成 · {0}", "Uploaded · {0}"],
   preview: ["预览 {0}", "Preview {0}"],
   copyLink: ["复制链接", "Copy link"],
+  copyLinks: ["图片链接", "Direct links"],
   markdown: ["Markdown", "Markdown"],
   copied: ["已复制到剪贴板", "Copied to clipboard"],
   selected: ["已选中，请使用系统复制功能", "Text selected. Use your device’s copy command."],
@@ -579,16 +580,19 @@ modal.onclose = () => {
   confirmForm.onsubmit = null;
 };
 function displayValue(text: string) {
-  const value = input('value', t('content'));
-  const field = $<HTMLInputElement>('input', value);
+  const value = el('label', '', t('content'));
+  const field = el('textarea');
+  field.rows = text.includes('\n') ? 6 : 3;
   field.readOnly = true;
+  field.spellcheck = false;
   field.value = text;
+  value.append(field);
   ask({ title: t('copyManually'), action: t('copy'), fields: [value],
     message: t('copyInfo'),
     run: async () => {
       field.select();
-      if (!navigator.clipboard) throw new Error(t('copyHelp'));
-      await navigator.clipboard.writeText(text);
+      try { await navigator.clipboard.writeText(text); }
+      catch { throw new Error(t('copyHelp')); }
       toast(t('copyDone'));
     },
   });
@@ -600,11 +604,15 @@ async function copy(text: string) {
     toast(t('copied'));
   } catch { displayValue(text); }
 }
-function copyActions(image: Picture) {
+function linkText(image: Picture, markdown: boolean) {
   const url = new URL(image.url, session.publicURL || location.origin).href;
+  if (!markdown) return url;
   const alt = image.name.replace(/[\r\n]/g, ' ').replace(/[\\[\]<>]/g, '\\$&');
-  return [button('copyLink', () => copy(url), 'chain'),
-    button('markdown', () => copy(`![${alt}](<${url}>)`), 'code')];
+  return `![${alt}](<${url}>)`;
+}
+function copyActions(image: Picture) {
+  return [button('copyLink', () => copy(linkText(image, false)), 'chain'),
+    button('markdown', () => copy(linkText(image, true)), 'code')];
 }
 $('#logout').onclick = () => {
   const forget = el('label', 'check');
@@ -702,11 +710,46 @@ document.onpaste = event => {
   event.preventDefault();
   enqueue([...event.clipboardData.files]);
 };
+const completed = new WeakMap<Element, Picture>();
+const batchCopy = $<HTMLDetailsElement>('#batch-copy');
+function uploadResults() {
+  // Completion order can differ from the order the user sees.
+  return [...queue.children].flatMap(row => completed.get(row) ?? []);
+}
+function closeBatchCopy() {
+  batchCopy.open = false;
+  $('summary', batchCopy).focus({ preventScroll: true });
+}
+function copyUploads(markdown: boolean) {
+  closeBatchCopy();
+  const lines = uploadResults().map(image => linkText(image, markdown));
+  if (lines.length) void copy(lines.join('\n'));
+}
+$('#copy-links').onclick = () => copyUploads(false);
+$('#copy-markdown').onclick = () => copyUploads(true);
+batchCopy.ontoggle = () => {
+  if (!batchCopy.open) return;
+  hideNotice();
+  const anchor = batchCopy.getBoundingClientRect();
+  const room = innerHeight - anchor.bottom;
+  const needed = $('.copy-options', batchCopy).offsetHeight + $('#nav').offsetHeight + 8;
+  batchCopy.classList.toggle('above', room < needed && room < anchor.top);
+};
+batchCopy.onkeydown = event => {
+  if (event.key === 'Escape') closeBatchCopy();
+};
+for (const event of ['click', 'focusin']) {
+  document.addEventListener(event, e => {
+    if (batchCopy.open && !batchCopy.contains(e.target as Node)) batchCopy.open = false;
+  });
+}
 function updateQueue() {
   const count = queue.childElementCount;
   $('#count').textContent = count ? String(count) : '';
   $('#uploads').hidden = !count;
   $('#clear').hidden = !queue.querySelector('.done');
+  batchCopy.hidden = !!queue.querySelector('.row:not(.done)') || uploadResults().length < 2;
+  if (batchCopy.hidden) batchCopy.open = false;
 }
 $('#clear').onclick = () => {
   for (const row of queue.querySelectorAll('.done')) row.remove();
@@ -720,6 +763,7 @@ function pump() {
     pending.shift()!().finally(() => { active--; pump(); });
   }
 }
+class RetryableUploadError extends Error {}
 function send(file: File, type: string, q: string, bar: HTMLProgressElement, status: HTMLElement) {
   return new Promise<Picture>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -732,12 +776,14 @@ function send(file: File, type: string, q: string, bar: HTMLProgressElement, sta
       bar.value = event.loaded / event.total;
       translated(status, bar.value === 1 ? 'processing' : 'progress', Math.floor(bar.value * 100));
     };
-    xhr.onerror = xhr.onabort = () => reject(new Error(t('interrupted')));
+    xhr.onerror = xhr.onabort = () => reject(new RetryableUploadError(t('interrupted')));
     xhr.onload = () => {
       if (xhr.status === 200 && xhr.response?.url) resolve(xhr.response);
       else {
         if (xhr.status === 401) checkSession();
-        reject(new Error(xhr.response?.error || t('uploadFailed', xhr.status)));
+        const message = xhr.response?.error || t('uploadFailed', xhr.status);
+        const transient = xhr.status === 408 || xhr.status === 429 || xhr.status >= 500;
+        reject(transient ? new RetryableUploadError(message) : new Error(message));
       }
     };
     const data = new FormData();
@@ -750,50 +796,68 @@ function send(file: File, type: string, q: string, bar: HTMLProgressElement, sta
 function metadata(image: Picture) {
   return `${image.width} × ${image.height} · ${size(image.size)}`;
 }
+function showUpload(row: HTMLElement, image: Picture) {
+  const thumb = button('', () => {
+    const items = uploadResults();
+    openPreview(items, items.indexOf(image), false);
+  }, '', 'thumb');
+  thumb.dataset.label = 'preview';
+  thumb.ariaLabel = t('preview', image.name);
+  params.set(thumb, [image.name]);
+  const img = el('img');
+  img.alt = '';
+  img.src = image.thumb;
+  thumb.append(img);
+  const actions = el('div', 'actions');
+  actions.append(...copyActions(image));
+  completed.set(row, image);
+  row.prepend(thumb);
+  row.append(actions);
+}
+function uploadRow(file: File, type: string, q: string) {
+  const row = el('div', 'row');
+  const details = el('div', 'details');
+  const status = el('small');
+  const bar = el('progress');
+  bar.ariaLabel = file.name;
+  details.append(el('strong', '', file.name), status);
+  function schedule() {
+    status.className = '';
+    translated(status, 'queued', size(file.size));
+    bar.value = 0;
+    details.append(bar);
+    row.replaceChildren(details);
+    row.classList.remove('done');
+    pending.push(upload);
+  }
+  async function upload() {
+    try {
+      if (file.size > session.maxBytes) throw new Error(t('tooLarge', size(session.maxBytes)));
+      if (file.type && !file.type.startsWith('image/')) throw new Error(t('notImage'));
+      translated(status, 'uploading');
+      const image = await send(file, type, q, bar, status);
+      translated(status, 'uploaded', metadata(image));
+      showUpload(row, image);
+    } catch (err) {
+      status.className = 'error';
+      delete status.dataset.i18n;
+      status.textContent = errorText(err);
+      if (err instanceof RetryableUploadError) {
+        row.append(button('retry', () => { schedule(); updateQueue(); pump(); }, '', 'quiet'));
+      }
+    } finally {
+      bar.remove();
+      row.classList.add('done');
+      updateQueue();
+    }
+  }
+  schedule();
+  return row;
+}
 function enqueue(files: File[]) {
   const type = format(), q = quality.value;
   const batch = document.createDocumentFragment();
-  for (const file of files) {
-    const row = el('div', 'row');
-    const details = el('div', 'details');
-    const status = translated(el('small'), 'queued', size(file.size));
-    const bar = el('progress');
-    bar.ariaLabel = file.name;
-    bar.value = 0;
-    details.append(el('strong', '', file.name), status, bar);
-    row.append(details);
-    batch.append(row);
-    pending.push(async () => {
-      try {
-        if (file.size > session.maxBytes) throw new Error(t('tooLarge', size(session.maxBytes)));
-        if (file.type && !file.type.startsWith('image/')) throw new Error(t('notImage'));
-        translated(status, 'uploading');
-        const image = await send(file, type, q, bar, status);
-        translated(status, 'uploaded', metadata(image));
-        const thumb = button('', () => openPreview([image], 0, false), '', 'thumb');
-        thumb.dataset.label = 'preview';
-        thumb.ariaLabel = t('preview', image.name);
-        params.set(thumb, [image.name]);
-        const img = el('img');
-        img.alt = '';
-        img.src = image.thumb;
-        thumb.append(img);
-        const actions = el('div', 'actions');
-        actions.append(...copyActions(image));
-        row.dataset.id = String(image.id);
-        row.prepend(thumb);
-        row.append(actions);
-      } catch (err) {
-        status.className = 'error';
-        delete status.dataset.i18n;
-        status.textContent = errorText(err);
-      } finally {
-        bar.remove();
-        row.classList.add('done');
-        updateQueue();
-      }
-    });
-  }
+  for (const file of files) batch.append(uploadRow(file, type, q));
   queue.prepend(batch);
   updateQueue();
   pump();
@@ -990,8 +1054,8 @@ function changeImage(image: Picture, command: 'trash' | 'restore' | 'purge') {
       await api(command, { id: image.id });
       preview.close();
       if (command === 'trash') {
-        for (const item of queue.querySelectorAll<HTMLElement>('.done')) {
-          if (item.dataset.id === String(image.id)) item.remove();
+        for (const row of queue.querySelectorAll('.done')) {
+          if (completed.get(row)?.id === image.id) row.remove();
         }
         updateQueue();
       }

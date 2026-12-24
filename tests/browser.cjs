@@ -34,6 +34,7 @@ async function exercise(locale) {
       { id: 2, kind: 'device', agent: 'Phone', current: false, expires: 2000000000 },
     ];
     const images = [], trash = [];
+    const busyResponse = Promise.withResolvers();
     const remove = (items, id) => items.splice(items.findIndex(item => item.id === id), 1)[0];
     await page.route('**/*', async route => {
       const request = route.request();
@@ -74,9 +75,16 @@ async function exercise(locale) {
           if (body.code !== recovery[1]) return json({ error: text('验证码错误', 'Invalid verification code') }, 400);
           totp = false; generation++; return json();
         case '/api/upload': {
-          uploads.push(request.postDataBuffer().toString());
+          const data = request.postDataBuffer().toString();
+          const busy = /filename="busy\.png"/;
+          const firstAttempt = busy.test(data) && !uploads.some(item => busy.test(item));
+          uploads.push(data);
+          if (firstAttempt) {
+            await busyResponse.promise;
+            return json({ error: 'Upload queue busy' }, 429);
+          }
           id++;
-          const item = { id, url: `/i/${id}.png`, thumb: `/t/${id}.png`, name: `<test>${id}.png`, size: 120, width: 1, height: 1, created: 1700000000 + id * 86400 };
+          const item = { id, url: `https://images.test/i/${id}.png`, thumb: `/t/${id}.png`, name: `<test>${id}.png`, size: 120, width: 1, height: 1, created: 1700000000 + id * 86400 };
           images.unshift(item);
           return json(item);
         }
@@ -163,15 +171,23 @@ async function exercise(locale) {
     await click('[value=webp]');
     await page.fill('#quality', '72');
     await page.setInputFiles('#files', ['a.png', 'b.png'].map(name => ({ name, mimeType: 'image/png', buffer: png })));
-    await page.waitForSelector('#queue .done:nth-child(2)');
+    await page.waitForSelector('#batch-copy summary');
     assert.equal(uploads.length, 2);
     assert.match(uploads[0], /name="format"\r\n\r\nwebp/);
     assert.match(uploads[1], /name="quality"\r\n\r\n72/);
     await screenshot('uploads');
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    const displayed = () => page.locator('#queue .thumb img').evaluateAll(thumbs => thumbs.map(img => Number(img.src.match(/(\d+)\.png$/)[1])));
+    const link = id => `https://images.test/i/${id}.png`;
+    const markdown = id => `![\\<test\\>${id}.png](<${link(id)}>)`;
+    const first = (await displayed())[0];
     await click('#queue .actions button');
-    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^https:\/\/admin.test\/i\/[12].png$/);
+    assert.equal(await clipboard(), link(first));
     await click('#queue .actions button:nth-child(2)');
-    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^!\[/);
+    assert.equal(await clipboard(), markdown(first));
+    await click('#batch-copy summary');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#copy-links'), false);
     await page.evaluate(() => {
       const dt = new DataTransfer();
       dt.items.add(new File(['data'], 'sample.png', { type: 'image/png' }));
@@ -180,9 +196,48 @@ async function exercise(locale) {
     });
     await page.waitForFunction(() => document.querySelectorAll('#queue .done').length === 4);
     assert.equal(uploads.length, 4);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await click('#batch-copy summary');
+    await page.waitForFunction(() => {
+      const menu = document.querySelector('.copy-options').getBoundingClientRect();
+      return menu.top >= 0 && menu.bottom <= document.querySelector('nav').getBoundingClientRect().top && !document.querySelector('#notice').textContent;
+    });
+    await screenshot('mobile-uploads');
+    assert.equal(await page.locator('#queue').getByRole('button', { name: text('复制链接', 'Copy link') }).count(), 4);
+    await click('#copy-links');
+    await page.setViewportSize({ width: 1280, height: 780 });
+    const order = await displayed();
+    assert.equal(await clipboard(), order.map(link).join('\n'));
+    await page.setInputFiles('#files', [
+      { name: 'busy.png', mimeType: 'image/png', buffer: png },
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') },
+    ]);
+    await page.waitForSelector('#queue progress');
+    assert.equal(await page.isVisible('#batch-copy'), false);
+    busyResponse.resolve();
+    await page.waitForFunction(() => document.querySelectorAll('#queue .error').length === 2);
+    assert.equal(uploads.length, 5);
+    assert.equal(await page.locator('#queue .row:has(.error) button').count(), 1);
+    await click('#queue .thumb');
+    assert.equal(await page.textContent('#caption'), `<test>${order[0]}.png`);
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await page.textContent('#caption'), `<test>${order.at(-1)}.png`);
+    await click('#preview .close');
+    await click('#batch-copy summary');
+    await click('#copy-markdown');
+    const lines = order.map(markdown).join('\n');
+    assert.equal(await clipboard(), lines);
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+    await click('#batch-copy summary');
+    await click('#copy-markdown');
+    const fallback = page.locator('#fields textarea');
+    assert.equal(await fallback.inputValue(), lines);
+    assert.deepEqual(await fallback.evaluate(f => [f.readOnly, f.selectionStart, f.selectionEnd]), [true, 0, lines.length]);
+    await click('#prompt .close');
+    await page.evaluate(() => { delete navigator.clipboard; });
     await click('#language');
     assert.equal(await page.textContent('#queue .actions button:first-child'), text('Copy link', '复制链接'));
-    assert.match(await page.textContent('#queue .row small'), text(/Uploaded/, /上传完成/));
+    assert.match(await page.textContent('#queue .row:has(.thumb) small'), text(/Uploaded/, /上传完成/));
     await click('#language');
     assert.equal(await page.textContent('#queue .actions button:first-child'), text('复制链接', 'Copy link'));
     await click('[href="#gallery"]');
@@ -226,6 +281,20 @@ async function exercise(locale) {
     await page.keyboard.press('ArrowRight');
     await click('#preview .danger');
     await click('#submit');
+    await click('nav [href="#home"]');
+    await click('#batch-copy summary');
+    await click('#copy-links');
+    assert.equal(await clipboard(), order.filter(id => id !== trash[0].id).map(link).join('\n'));
+    await click('[value=jpeg]');
+    await page.fill('#quality', '43');
+    await click('#queue .row:has(.error) button');
+    await page.waitForSelector('#queue .row:first-child .thumb');
+    assert.equal(uploads.length, 6);
+    assert.match(uploads.at(-1), /name="format"\r\n\r\nwebp/);
+    assert.match(uploads.at(-1), /name="quality"\r\n\r\n72/);
+    assert.equal(await page.locator('#queue .error').count(), 1);
+    await click('#clear');
+    assert.equal(await page.isVisible('#uploads'), false);
     await click('[href="#trash"]');
     await click('.tile');
     assert.equal(await page.locator('#preview .actions button').count(), 2);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Copy direct links or Markdown for completed uploads in display order. Retry temporary failures manually with the original conversion settings.
 - Search Gallery and Trash by filename, stored path or direct link. Combine a month filter with sorting by date or size.
 - Simplify the light and dark interfaces, show uploads only when needed, and defer the trust option until sign-in actually requires a second factor.
 - Require an unused second factor for account edits when 2FA is enabled. Check the remaining recovery code count, replace codes without re-enrolling, or forget a trusted browser at sign-out.

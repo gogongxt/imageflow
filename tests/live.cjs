@@ -37,7 +37,7 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     }
     execFileSync(bin,['healthcheck'],{env});
     browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
-    const page = await browser.newPage({locale, viewport:{width:1280,height:860}});
+    const page = await browser.newPage({locale, viewport:{width:1280,height:860}, permissions:['clipboard-read','clipboard-write']});
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', e=>errors.push(e.message));
@@ -105,9 +105,12 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     await page.click('nav [href="#home"]');
     await page.click('[value=webp]');
     const res = page.waitForResponse(r=>r.url()===base+'/api/upload');
-    await page.setInputFiles('#files',{name:'sample.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')});
+    const file = name => ({name, mimeType:'image/png', buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')});
+    await page.setInputFiles('#files',file('sample.png'));
     const item = await (await res).json();
     assert.match(item.url,/\.webp$/);
+    await page.waitForSelector('#queue .thumb');
+    assert.equal(await page.isVisible('#batch-copy'),false);
     assert.equal((await fetch(item.url)).headers.get('content-type'),'image/webp');
     assert.equal((await fetch(base+item.thumb)).status,401);
     assert.equal((await fetch(base+'/api/preview/'+item.id)).status,401);
@@ -134,6 +137,21 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     await page.click('#submit');
     await page.waitForSelector('#groups .placeholder');
     assert.equal((await fetch(item.url)).status,200);
+    await page.click('nav [href="#home"]');
+    assert.equal(await page.isVisible('#uploads'),false);
+    const names = ['first.png','海边[2].png'];
+    await page.setInputFiles('#files', names.map(file));
+    await page.click('#batch-copy summary');
+    await page.click('#copy-links');
+    const {items} = await (await page.request.get(base+'/api/images')).json();
+    const links = names.map(name => items.find(image=>image.name===name).url);
+    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()), links.join('\n'));
+    await page.click('#batch-copy summary');
+    await page.click('#copy-markdown');
+    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()), `![first.png](<${links[0]}>)\n![海边\\[2\\].png](<${links[1]}>)`);
+    await page.click('#clear');
+    assert.equal(await page.isVisible('#uploads'),false);
+    assert.equal((await fetch(links[0])).status,200);
     await page.click('#logout');
     await page.click('#submit');
     await page.waitForSelector('#login');

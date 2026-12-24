@@ -44,6 +44,10 @@ You're now signed in. Registration closes as soon as the account exists. Before 
 
 Choose a format, then drag files onto the page or paste a screenshot. Copy the URL or Markdown from the completed upload. Test the URL in a signed-out browser. To publish a collection that already has links, [import the original directory](import.md) instead of uploading each file again.
 
+Open a thumbnail to review the successful uploads using the arrow keys. When the queue finishes with at least two successful uploads, choose **Copy all** and then **Direct links** or **Markdown**. This copies one entry per line in the order shown, skipping failures. **Clear finished** removes finished rows from this tab, not images from the server.
+
+For temporary failures, **Try again** uses the format and quality you originally chose. If the connection dropped, check **Gallery** first: the server may already have saved the image.
+
 ## Find an image
 
 Search **Gallery** or **Trash** by the original filename, part of a stored path, or a direct link. Pasting a full URL looks up the exact path in your library, even if the hostname has changed. ImageFlow never fetches the URL. Open **Filters** to narrow the results to a month or sort by date or file size. Search terms stay out of the address bar, and each view keeps its own filters until you reload.

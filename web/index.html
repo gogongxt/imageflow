@@ -118,7 +118,19 @@
       </div>
       <p id="privacy" data-i18n="privacy"></p>
       <section id="uploads" hidden>
-        <div class="heading sub"><h2><span data-i18n="history"></span> <span id="count" aria-live="polite"></span></h2><button class="quiet" id="clear" hidden data-i18n="clear"></button></div>
+        <div class="heading sub">
+          <h2><span data-i18n="history"></span> <span id="count" aria-live="polite"></span></h2>
+          <div class="upload-tools">
+            <details id="batch-copy" hidden>
+              <summary><span data-i18n="copyAll"></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#next"/></svg></summary>
+              <div class="copy-options">
+                <button id="copy-links" data-i18n="copyLinks"></button>
+                <button id="copy-markdown" data-i18n="markdown"></button>
+              </div>
+            </details>
+            <button class="quiet" id="clear" hidden data-i18n="clear"></button>
+          </div>
+        </div>
         <div id="queue" class="panel"></div>
       </section>
     </section>

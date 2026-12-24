@@ -8,7 +8,7 @@
   <a href="SECURITY.md">Security</a>
 </p>
 
-Paste a screenshot, drop a batch of photos, or import a directory. Copy a direct link or Markdown and publish it in a blog, wiki, or [NoteFlow](https://github.com/gogongxt/noteflow) article. Your images stay on disk as ordinary files. A single Go binary serves the library and keeps an index in SQLite.
+Paste a screenshot, drop a batch of photos, or import a directory. Copy direct links or Markdown for one image or a whole batch to use in a blog, wiki, or [NoteFlow](https://github.com/gogongxt/noteflow) article. Your images stay on disk as ordinary files. A single Go binary serves the library and keeps an index in SQLite.
 
 ![ImageFlow upload workspace](docs/upload.png)
 

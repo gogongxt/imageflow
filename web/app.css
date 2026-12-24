@@ -129,6 +129,18 @@ kbd { font-family:inherit; font-size:12px; border:1px solid var(--line); border-
 #privacy { text-align:center; margin:16px 0 0; font-size:13px; text-wrap:pretty }
 .sub { margin:30px 0 12px; min-height:36px }
 #count { color:var(--soft); font-size:15px; font-weight:400; padding-left:4px }
+.upload-tools { position:relative; display:flex; align-items:center; margin-left:auto; gap:4px }
+#clear { color:var(--soft) }
+#batch-copy summary { display:flex; align-items:center; min-height:36px; gap:4px; padding:7px 10px; border-radius:20px; cursor:pointer; color:var(--accent); font-size:14px; font-weight:500; list-style:none }
+#batch-copy summary::-webkit-details-marker { display:none }
+#batch-copy summary:hover,#batch-copy[open] summary { background:var(--control) }
+#batch-copy .icon { width:15px; height:15px; transform:rotate(90deg) }
+.copy-options { position:absolute; top:calc(100% + 4px); right:0; z-index:2; min-width:100%; padding:5px; border:1px solid var(--line); border-radius:14px; background:var(--card); box-shadow:0 8px 28px #0002 }
+#batch-copy.above .copy-options { top:auto; bottom:calc(100% + 4px) }
+.copy-options button { width:100%; justify-content:flex-start; border-radius:9px; background:none }
+.copy-options button:hover { background:var(--control) }
+#queue .actions button { background:none; color:var(--soft); padding-inline:10px }
+#queue .actions button:hover { color:var(--accent); background:var(--control) }
 .row { padding:16px 22px; gap:16px }
 .row + .row,.management .row { border-top:1px solid var(--line) }
 .details { min-width:0; flex:1; overflow-wrap:anywhere }
@@ -179,6 +191,7 @@ dialog::backdrop { background:#0006 }
 body:has(dialog[open]) { overflow:hidden }
 #confirm { padding:28px }
 #message { margin-top:10px; overflow-wrap:anywhere }
+#fields textarea { display:block; max-height:40dvh; resize:vertical; font-size:14px }
 .buttons { justify-content:flex-end; margin-top:26px; flex-wrap:wrap }
 #preview { width:min(96%,1060px) }
 .stage { position:relative; display:flex; align-items:center; justify-content:center; background:#111 }
@@ -231,6 +244,12 @@ body:has(dialog[open]) { overflow:hidden }
   .row { flex-wrap:wrap; gap:12px; padding:15px }
   .actions { width:100%; gap:6px }
   .actions button { flex:auto; font-size:13px; padding-inline:9px; white-space:normal; min-width:0 }
+  #queue .row { gap:10px; padding:14px }
+  #queue .thumb { width:46px; height:46px }
+  #queue .actions { width:auto; flex-wrap:nowrap; gap:2px }
+  #queue .actions button { width:40px; height:40px; padding:0 }
+  #queue .actions .icon { width:20px; height:20px }
+  #queue .actions span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
   .library-tools { width:100%; gap:8px }
   .search-field { min-width:0; flex:1; height:40px }
   #search { font-size:16px }
@@ -249,6 +268,10 @@ body:has(dialog[open]) { overflow:hidden }
   .setting:first-child { display:grid; grid-template-columns:1fr }
   .segments span { padding-inline:5px }
   .heading>span { font-size:13px }
+  .sub { gap:4px }
+  .sub h2 { font-size:18px }
+  #batch-copy summary,#clear { padding-inline:6px; font-size:13px }
+  .copy-options button { min-height:41px }
   #filter-options { flex-direction:column; align-items:stretch }
   #filter-options input,#filter-options select { width:64% }
   #setup .pair { grid-template-columns:1fr; gap:0 }
