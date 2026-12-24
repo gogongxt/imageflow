@@ -5,6 +5,7 @@ const repoUrl = 'https://github.com/gogongxt/imageflow';
 
 export default {
   siteName: 'ImageFlow',
+  siteIcon: local('web/logo.svg'),
   description: 'Self-hosted image publishing: setup, account security, stable links and backups',
   url: 'https://gogongxt.github.io/imageflow',
   lang: 'en',

@@ -68,7 +68,7 @@ CI verifies the generated JavaScript, runs Go and browser tests, and exercises t
 
 ## Build the documentation
 
-The [documentation workflow](.github/workflows/pages.yml) pins [NoteFlow](https://github.com/gogongxt/noteflow) and publishes only the public `docs/` tree. With NoteFlow v0.9.2, its npm dependencies, and Pandoc 3.13 with `+server` installed:
+The [documentation workflow](.github/workflows/pages.yml) pins [NoteFlow](https://github.com/gogongxt/noteflow), builds the public pages from `docs/`, and reuses the app icon from `web/logo.svg`. To build locally, install NoteFlow v0.10.0, its npm dependencies, and Pandoc 3.13 with `+server`:
 
 ```sh
 NOTEFLOW_DIR=../noteflow
