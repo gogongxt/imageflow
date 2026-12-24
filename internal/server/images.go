@@ -58,14 +58,28 @@ func (a *app) links(i *imageRow, trash bool) {
 		i.URL = a.PublicURL + (&url.URL{Path: p}).EscapedPath()
 	}
 }
+
+func (a *app) searchTerm(query string) (term string, exact bool) {
+	term = strings.TrimSpace(query)
+	if u, err := url.Parse(term); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
+		// Only the decoded path identifies a public image, even on an old hostname.
+		term, exact = u.Path, true
+	}
+	if p, ok := strings.CutPrefix(term, "/i/"); ok {
+		return p, exact
+	}
+	return strings.TrimPrefix(term, a.ImagePath), exact
+}
+
 func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
-	trash := r.URL.Query().Get("trash") == "1"
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	q := r.URL.Query()
+	trash := q.Get("trash") == "1"
+	page, _ := strconv.Atoi(q.Get("page"))
 	if page < 1 || page > 10000000 {
 		page = 1
 	}
 	start, end := int64(-1<<63), int64(1<<63-1)
-	if q := r.URL.Query(); q.Has("start") || q.Has("end") {
+	if q.Has("start") || q.Has("end") {
 		var e1, e2 error
 		start, e1 = strconv.ParseInt(q.Get("start"), 10, 64)
 		end, e2 = strconv.ParseInt(q.Get("end"), 10, 64)
@@ -74,15 +88,54 @@ func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	const where = " FROM images WHERE deleted=? AND created>=? AND created<?"
-	var count int
-	if e := a.db.QueryRow("SELECT COUNT(*)"+where, trash, start, end).Scan(&count); e != nil {
-		internal(w, e)
+	order := "created DESC,id DESC"
+	switch q.Get("sort") {
+	case "", "newest":
+	case "oldest":
+		order = "created,id"
+	case "largest":
+		order = "size DESC,id DESC"
+	case "smallest":
+		order = "size,id"
+	default:
+		fail(w, 400, "Invalid sort order.", "排序方式无效")
 		return
 	}
-	rows, e := a.db.Query("SELECT id,path,name,size,width,height,created"+where+" ORDER BY created DESC,id DESC LIMIT 60 OFFSET ?", trash, start, end, (page-1)*60)
+	where := " FROM images WHERE deleted=? AND created>=? AND created<?"
+	args := []any{trash, start, end}
+	// Keep searches out of request URLs and proxy access logs.
+	if r.Method == http.MethodPost {
+		var in struct{ Query string }
+		if !parse(w, r, &in) {
+			return
+		}
+		term, exact := a.searchTerm(in.Query)
+		if len(term) > 2048 || strings.ContainsRune(term, 0) {
+			fail(w, 400, "Invalid search text.", "搜索内容无效")
+			return
+		}
+		if exact {
+			where += " AND path=?"
+			args = append(args, term)
+		} else if term != "" {
+			where += " AND (instr(lower(name),lower(?))>0 OR instr(lower(path),lower(?))>0)"
+			args = append(args, term, term)
+		}
+	}
+	ctx := r.Context()
+	queryError := func(err error) {
+		if ctx.Err() == nil {
+			internal(w, err)
+		}
+	}
+	var count int
+	if e := a.db.QueryRowContext(ctx, "SELECT COUNT(*)"+where, args...).Scan(&count); e != nil {
+		queryError(e)
+		return
+	}
+	rows, e := a.db.QueryContext(ctx, "SELECT id,path,name,size,width,height,created"+where+" ORDER BY "+order+" LIMIT 60 OFFSET ?", append(args, (page-1)*60)...)
 	if e != nil {
-		internal(w, e)
+		queryError(e)
 		return
 	}
 	defer rows.Close()
@@ -90,18 +143,19 @@ func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var i imageRow
 		if e = rows.Scan(&i.ID, &i.Path, &i.Name, &i.Size, &i.Width, &i.Height, &i.Created); e != nil {
-			internal(w, e)
+			queryError(e)
 			return
 		}
 		a.links(&i, trash)
 		items = append(items, i)
 	}
 	if e = rows.Err(); e != nil {
-		internal(w, e)
+		queryError(e)
 		return
 	}
 	send(w, 200, response{"items": items, "total": count})
 }
+
 func (a *app) public(w http.ResponseWriter, r *http.Request, p string) {
 	if !validPath(p) {
 		http.NotFound(w, r)

@@ -44,9 +44,13 @@ You're now signed in. Registration closes as soon as the account exists. Before 
 
 Choose a format, then drag files onto the page or paste a screenshot. Copy the URL or Markdown from the completed upload. Test the URL in a signed-out browser. To publish a collection that already has links, [import the original directory](import.md) instead of uploading each file again.
 
-Browse by month or use the arrow keys to step through a preview. Moving an image to the trash stops the origin from serving it. Restoring it makes the same link work again. Neither action can recall copies saved by readers or third-party caches.
+## Find an image
 
-### Formats and limits
+Search **Gallery** or **Trash** by the original filename, part of a stored path, or a direct link. Pasting a full URL looks up the exact path in your library, even if the hostname has changed. ImageFlow never fetches the URL. Open **Filters** to narrow the results to a month or sort by date or file size. Search terms stay out of the address bar, and each view keeps its own filters until you reload.
+
+Open a thumbnail and use the arrow keys to step through the current page. Moving an image to the trash stops the origin from serving it. Restoring it makes the same link work again. Neither action can recall copies saved by readers or third-party caches.
+
+## Formats and limits
 
 - Input: JPEG, PNG, WebP, GIF, and BMP. Choose original, JPEG, PNG, or WebP output. Animated GIF and WebP require original mode. SVG and APNG are not supported.
 - Each input and output must fit within 16 MiB, 12,000 pixels per side, and 16 megapixels. Animations are limited to 256 frames and 64 megapixels across all frame canvases.

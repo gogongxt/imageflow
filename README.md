@@ -14,7 +14,7 @@ Paste a screenshot, drop a batch of photos, or import a directory. Copy a direct
 
 - **One administrator.** Create your account in the browser. Optional authenticator codes, single-use recovery codes, and revocable sessions. No registration or anonymous uploads.
 - **Stable links.** Keep the original bytes and relative paths on import. Choose the public hostname and path prefix separately from the admin site.
-- **Upload and browse.** Keep originals or convert to JPEG, PNG, or WebP. Browse by month, preview with the keyboard, and restore trashed images at the same URL.
+- **Upload and browse.** Keep originals or convert to JPEG, PNG, or WebP. Search by filename or direct link, filter by month, sort by date or size, and restore trashed images at the same URL.
 - **English and Simplified Chinese.** Responsive layouts, dark mode, and no third-party scripts or fonts.
 
 **Direct links are public.** Anyone with an image URL can see the file. Originals retain metadata, including GPS coordinates. This is not a private photo vault.

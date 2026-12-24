@@ -103,8 +103,17 @@ const messages = {
     copyHelp: ["请使用系统复制快捷键或长按复制", "Use the copy shortcut or press and hold to copy."],
     copyDone: ["已复制", "Copied"],
     // Gallery and trash
-    month: ["按月筛选", "Month"],
-    allMonths: ["全部月份", "All months"],
+    search: ["搜索文件名、路径或链接", "Search name, path or link"],
+    filters: ["筛选", "Filters"],
+    month: ["月份", "Month"],
+    sort: ["排序", "Sort by"],
+    newest: ["最新优先", "Newest first"],
+    oldest: ["最早优先", "Oldest first"],
+    largest: ["最大优先", "Largest first"],
+    smallest: ["最小优先", "Smallest first"],
+    resetFilters: ["重置筛选", "Reset filters"],
+    noMatches: ["没有找到匹配的图片", "No matching images"],
+    clearSearch: ["清空搜索", "Clear search"],
     count: ["共 {0} 张图片", "{0} images"],
     single: ["共 1 张图片", "1 image"],
     emptyMonth: ["该月份没有图片", "No images this month"],
@@ -260,16 +269,18 @@ function retry(node, err, callback) {
     message.append(button('retry', callback, 'undo'));
     node.replaceChildren(message);
 }
+const notice = $('#notice');
 let noticeTimer = 0;
+function hideNotice() {
+    clearTimeout(noticeTimer);
+    notice.hidePopover?.();
+    notice.textContent = '';
+}
 function toast(text) {
-    const notice = $('#notice');
     notice.textContent = text;
     notice.showPopover?.();
     clearTimeout(noticeTimer);
-    noticeTimer = window.setTimeout(() => {
-        notice.hidePopover?.();
-        notice.textContent = '';
-    }, 2400);
+    noticeTimer = window.setTimeout(hideNotice, 2400);
 }
 const theme = $('#theme');
 function setTheme(dark) {
@@ -293,9 +304,9 @@ theme.onclick = () => {
 };
 // Keep the session and all private data in memory only.
 let session;
-async function api(path, body) {
+async function api(path, body, signal) {
     const headers = new Headers({ 'Accept-Language': locale });
-    const init = { cache: 'no-store', mode: 'same-origin', headers };
+    const init = { cache: 'no-store', mode: 'same-origin', headers, signal };
     if (body) {
         init.method = 'POST';
         headers.set('Content-Type', 'application/json');
@@ -644,15 +655,22 @@ $('#logout').onclick = () => {
 };
 // Browser back/forward restores the selected page without retaining stale results.
 let view = '';
-let revision = 0;
+let listing;
+let searchTimer = 0;
+function cancelListing() {
+    clearTimeout(searchTimer);
+    listing?.abort();
+    listing = undefined;
+}
 const preview = $('#preview');
 function navigate() {
     if (!session?.authenticated)
         return;
+    hideNotice();
     preview.close();
     if (!submit.disabled)
         modal.close();
-    revision++;
+    cancelListing();
     const [path, page] = location.hash.slice(1).split('/');
     view = ['gallery', 'trash', 'security'].includes(path) ? path : 'home';
     const library = view === 'gallery' || view === 'trash';
@@ -667,8 +685,10 @@ function navigate() {
         else
             link.removeAttribute('aria-current');
     }
-    if (library)
-        loadImages(/^\d{1,8}$/.test(page) ? Math.max(1, Number(page)) : 1);
+    if (library) {
+        restoreFilters();
+        void loadImages(/^\d{1,8}$/.test(page) ? Math.max(1, Number(page)) : 1);
+    }
     if (view === 'security')
         loadDevices();
     window.scrollTo(0, 0);
@@ -832,32 +852,107 @@ function enqueue(files) {
     updateQueue();
     pump();
 }
-// Group each page in local time; a mutation can remove the last page.
-let currentPage = 1;
+// Filters belong to the current tab, not the URL or browser storage.
+const search = $('#search');
 const month = $('#month');
-month.onchange = () => {
-    history.replaceState(null, '', `#${view}`);
-    void loadImages(1);
+const sort = $('#sort');
+const filters = $('#filters');
+const groups = $('#groups');
+const pages = $('#pages');
+const defaultFilters = { query: '', month: '', sort: 'newest', open: false };
+const galleryFilters = { ...defaultFilters };
+const trashFilters = { ...defaultFilters };
+const currentFilters = () => view === 'trash' ? trashFilters : galleryFilters;
+let currentPage = 1;
+function restoreFilters() {
+    const state = currentFilters();
+    search.value = state.query;
+    month.value = state.month;
+    sort.value = state.sort;
+    filters.setAttribute('aria-expanded', String(state.open));
+    $('#filter-options').hidden = !state.open;
+}
+filters.onclick = () => {
+    const state = currentFilters();
+    state.open = !state.open;
+    restoreFilters();
 };
-$('#all-months').onclick = () => { month.value = ''; month.dispatchEvent(new Event('change')); };
-async function loadImages(page) {
+function filterImages(debounce = false) {
+    if (view !== 'gallery' && view !== 'trash')
+        return;
+    cancelListing();
+    const state = currentFilters();
+    state.query = search.value;
+    state.month = month.value;
+    state.sort = sort.value;
+    currentPage = 1;
+    if (location.hash !== `#${view}`)
+        history.replaceState(null, '', `#${view}`);
+    if (!debounce)
+        return void loadImages(1, true);
+    groups.inert = pages.inert = true;
+    groups.ariaBusy = 'true';
+    searchTimer = window.setTimeout(() => loadImages(1, true), 250);
+}
+search.oninput = event => {
+    if (!(event instanceof InputEvent && event.isComposing))
+        filterImages(!!search.value);
+};
+search.addEventListener('compositionend', () => filterImages(true));
+search.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing)
+        filterImages();
+};
+month.onchange = () => {
+    if (month.reportValidity())
+        filterImages();
+    else
+        month.value = currentFilters().month;
+};
+sort.onchange = () => filterImages();
+function resetFilters() {
+    month.value = '';
+    sort.value = 'newest';
+    filterImages();
+}
+$('#reset-filters').onclick = resetFilters;
+function clearSearch() {
+    search.value = '';
+    filterImages();
+    search.focus();
+}
+// Group each page in local time; a mutation can remove the last page.
+async function loadImages(page, keepResults = false) {
+    cancelListing();
     const trash = view === 'trash';
-    const request = ++revision;
+    listing = new AbortController();
+    const { signal } = listing;
     currentPage = page;
-    const groups = $('#groups');
-    const pages = $('#pages');
+    const query = search.value.trim();
+    const bySize = sort.value === 'largest' || sort.value === 'smallest';
+    const filtered = !!month.value || sort.value !== 'newest';
+    filters.classList.toggle('active', filtered);
+    $('#reset-filters').hidden = !filtered;
     $('#library h1').textContent = trash ? t('trash') : t('gallery');
     $('#total').textContent = '';
+    groups.inert = keepResults;
+    groups.ariaBusy = 'true';
+    pages.inert = false;
     pages.replaceChildren();
-    groups.replaceChildren(el('div', 'placeholder', t('loading')));
+    if (!keepResults)
+        groups.replaceChildren(el('div', 'placeholder', t('loading')));
     try {
-        let range = '';
+        const params = new URLSearchParams({ trash: trash ? '1' : '0', page: String(page), sort: sort.value });
         if (month.value) {
-            const [y, m] = month.value.split('-').map(Number);
-            range = `&start=${new Date(y, m - 1, 1).getTime() / 1000}&end=${new Date(y, m, 1).getTime() / 1000}`;
+            const start = new Date(`${month.value}-01T00:00:00`);
+            const end = new Date(start);
+            end.setMonth(start.getMonth() + 1);
+            params.set('start', String(start.getTime() / 1000));
+            params.set('end', String(end.getTime() / 1000));
         }
-        const result = await api(`images?trash=${trash ? 1 : 0}&page=${page}${range}`);
-        if (request !== revision)
+        const route = query ? 'images/search' : 'images';
+        const result = await api(`${route}?${params}`, query ? { query } : undefined, signal);
+        if (signal.aborted)
             return;
         const last = Math.max(1, Math.ceil(result.total / 60));
         if (page > last) {
@@ -866,29 +961,38 @@ async function loadImages(page) {
         }
         $('#total').textContent = result.total === 1 ? t('single') : t('count', result.total);
         groups.replaceChildren();
+        groups.classList.toggle('captions', !!query || bySize);
         if (!result.total) {
-            const empty = el('div', 'placeholder', month.value ? t('emptyMonth') : trash ? t('emptyTrash') : t('emptyGallery'));
+            const empty = el('div', 'placeholder', t(query ? 'noMatches' : month.value ? 'emptyMonth' : trash ? 'emptyTrash' : 'emptyGallery'));
             empty.prepend(icon(trash ? 'bin' : 'photos'));
-            if (!trash)
+            if (query)
+                empty.append(button('clearSearch', clearSearch));
+            else if (month.value)
+                empty.append(button('resetFilters', resetFilters));
+            else if (!trash)
                 empty.append(button('uploadImages', () => go('#home'), 'upload', 'primary'));
             groups.append(empty);
             return;
         }
-        const days = new Map();
+        let grid, lastDay;
         result.items.forEach((image, index) => {
-            const day = date(image.created);
-            let grid = days.get(day);
-            if (!grid) {
+            const day = query || bySize ? '' : date(image.created);
+            if (lastDay !== day) {
+                lastDay = day;
                 grid = el('div', 'grid');
-                days.set(day, grid);
-                groups.append(el('h3', 'day', day), grid);
+                if (day)
+                    groups.append(el('h3', 'day', day));
+                groups.append(grid);
             }
             const tile = button('', () => openPreview(result.items, index, trash), '', 'tile');
             const img = el('img');
             img.alt = '';
             img.loading = 'lazy';
             img.src = image.thumb;
-            tile.append(img, el('span', '', image.name));
+            const caption = el('span', '', image.name);
+            if (bySize)
+                caption.append(el('small', '', size(image.size)));
+            tile.append(img, caption);
             grid.append(tile);
         });
         if (last > 1) {
@@ -900,8 +1004,14 @@ async function loadImages(page) {
         }
     }
     catch (err) {
-        if (request === revision)
+        if (!signal.aborted)
             retry(groups, err, () => loadImages(page));
+    }
+    finally {
+        if (!signal.aborted) {
+            groups.inert = false;
+            groups.ariaBusy = 'false';
+        }
     }
 }
 function openPreview(images, index, trash) {
@@ -913,7 +1023,7 @@ function openPreview(images, index, trash) {
         const image = images[index];
         const img = $('img', preview);
         img.alt = image.name;
-        img.src = image.url;
+        img.src = `/api/preview/${image.id}`;
         $('#caption').textContent = image.name;
         $('small', preview).textContent = `${metadata(image)} · ${date(image.created, true)}`;
         const actions = $('.actions', preview);

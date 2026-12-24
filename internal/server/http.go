@@ -137,8 +137,11 @@ func (s *Store) Handler(c Config) (http.Handler, error) {
 		"POST /api/security/totp/enable":  a.enableTOTP,
 		"POST /api/security/totp/disable": a.changeFactor,
 		"POST /api/security/recovery":     a.changeFactor,
-		"GET /api/images":                 a.gallery, "GET /api/preview/{id}": a.preview, "POST /api/upload": a.upload,
-		"POST /api/trash": a.changeImage, "POST /api/restore": a.changeImage, "POST /api/purge": a.changeImage,
+		"GET /api/images":                 a.gallery,
+		"POST /api/images/search":         a.gallery,
+		"GET /api/preview/{id}":           a.preview,
+		"POST /api/upload":                a.upload,
+		"POST /api/trash":                 a.changeImage, "POST /api/restore": a.changeImage, "POST /api/purge": a.changeImage,
 	} {
 		mux.HandleFunc(pattern, a.protect(f))
 	}
@@ -148,7 +151,7 @@ func (s *Store) Handler(c Config) (http.Handler, error) {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Frame-Options", "DENY")
-		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob: data: "+c.PublicURL+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		if r.URL.Path == "/healthz" && r.Method == "GET" {
 			if s.db.PingContext(r.Context()) != nil {
 				w.WriteHeader(503)

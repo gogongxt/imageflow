@@ -42,7 +42,7 @@ async function exercise(locale) {
       if (['/', '/app.js', '/logo.svg', '/app.css'].includes(url)) {
         return route.fulfill({ path: path.join(web, url === '/' ? 'index.html' : url), headers: { 'Content-Security-Policy': csp } });
       }
-      if (url.endsWith('.png')) return route.fulfill({ body: png, contentType: 'image/png' });
+      if (url.endsWith('.png') || url.startsWith('/api/preview/')) return route.fulfill({ body: png, contentType: 'image/png' });
       if (request.headers()['accept-language'] !== expectedLanguage) issues.push('Wrong Accept-Language: ' + url);
       const post = request.method() === 'POST';
       const csrf = authenticated ? `csrf-${generation}` : undefined;
@@ -80,9 +80,12 @@ async function exercise(locale) {
           images.unshift(item);
           return json(item);
         }
+        case '/api/images/search':
         case '/api/images': {
           let items = searchParams.get('trash') === '1' ? trash : images;
+          if (body.query) items = items.filter(x => x.name.toLowerCase().includes(body.query.toLowerCase()));
           if (searchParams.has('start')) items = items.filter(x => x.created >= +searchParams.get('start') && x.created < +searchParams.get('end'));
+          if (searchParams.get('sort') === 'oldest') items = [...items].reverse();
           const start = (Number(searchParams.get('page')) - 1) * 60;
           return json({ items: items.slice(start, start + 60), total: items.length });
         }
@@ -186,10 +189,40 @@ async function exercise(locale) {
     await page.waitForSelector('.tile');
     assert.equal(await page.locator('.day').count(), 4);
     assert.equal(await page.locator('test').count(), 0);
+    await page.fill('#search', '2.PNG');
+    await page.waitForFunction(() => document.querySelectorAll('.tile').length === 1);
+    assert.equal(await page.locator('.day').count(), 0);
+    assert.equal(await page.locator('.tile').textContent(), '<test>2.png');
+    assert.ok(!page.url().includes('2.PNG'));
+    await click('[href="#trash"]');
+    assert.equal(await page.inputValue('#search'), '');
+    await click('[href="#gallery"]');
+    assert.equal(await page.inputValue('#search'), '2.PNG');
+    await page.fill('#search', 'not here');
+    await page.getByText(text('没有找到匹配的图片', 'No matching images')).waitFor();
+    await click('#groups button');
+    assert.equal(await page.inputValue('#search'), '');
+    await click('#filters');
+    await page.selectOption('#sort', 'oldest');
+    await page.locator('.tile').first().filter({ hasText: '1.png' }).waitFor();
     await page.fill('#month', '2001-01');
     await page.getByText(text('该月份没有图片', 'No images this month')).waitFor();
-    await click('#all-months');
+    await page.selectOption('#sort', 'largest');
+    await page.fill('#month', '2023-11');
+    await page.waitForSelector('.tile small');
+    assert.equal(await page.locator('.day').count(), 0);
+    assert.equal(await page.locator('.tile small').first().textContent(), '120 B');
+    await page.setViewportSize({ width: 320, height: 740 });
+    await screenshot('mobile-gallery');
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await click('#reset-filters');
+    await page.waitForSelector('.day');
+    assert.equal(await page.inputValue('#sort'), 'newest');
+    assert.equal(await page.inputValue('#month'), '');
+    await click('#filters');
+    await screenshot('gallery');
     await click('.tile');
+    assert.match(await page.getAttribute('#preview img', 'src'), /^\/api\/preview\/\d+$/);
     await page.keyboard.press('ArrowRight');
     await click('#preview .danger');
     await click('#submit');

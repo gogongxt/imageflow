@@ -29,6 +29,8 @@
       <path id="undo" d="M3 5v6h6m-6 0 4-4a8 8 0 11-1 11"/>
       <g id="copy"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5q0-2-2-2H5q-2 0-2 2v9q0 2 2 2"/></g>
       <path id="download" d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/>
+      <g id="magnifier"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></g>
+      <path id="adjust" d="M3 7h8m5 0h5M3 17h4m5 0h9M11 5h5v4h-5zM7 15h5v4H7z"/>
       <path id="cloud" d="M7 17H6a4.5 4.5 0 0 1-.8-8.93 7 7 0 0 1 13.48.67A4.15 4.15 0 0 1 18 17h-1M12 21V10m-4 4 4-4 4 4"/>
     </defs>
   </svg>
@@ -121,8 +123,26 @@
       </section>
     </section>
     <section id="library" hidden>
-      <div class="heading"><h1></h1><span id="total" aria-live="polite"></span></div>
-      <div class="date-filter"><label><span data-i18n="month"></span> <input type="month" id="month" placeholder="YYYY-MM" pattern="[0-9]{4}-(0[1-9]|1[0-2])"></label><button class="quiet" id="all-months" data-i18n="allMonths"></button></div>
+      <div class="heading library-bar">
+        <h1></h1><span id="total" aria-live="polite"></span>
+        <div class="library-tools">
+          <label class="search-field">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#magnifier"/></svg>
+            <input type="search" id="search" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="2048" data-label="search" data-placeholder="search">
+          </label>
+          <button id="filters" aria-controls="filter-options" aria-expanded="false" data-label="filters" data-title="filters" class="square"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#adjust"/></svg></button>
+        </div>
+      </div>
+      <div id="filter-options" hidden>
+        <label><span data-i18n="month"></span><input type="month" id="month" min="0001-01" max="9999-12" placeholder="YYYY-MM" pattern="[0-9]{4}-(0[1-9]|1[0-2])"></label>
+        <label><span data-i18n="sort"></span><select id="sort">
+          <option value="newest" data-i18n="newest"></option>
+          <option value="oldest" data-i18n="oldest"></option>
+          <option value="largest" data-i18n="largest"></option>
+          <option value="smallest" data-i18n="smallest"></option>
+        </select></label>
+        <button type="button" class="quiet" id="reset-filters" data-i18n="resetFilters"></button>
+      </div>
       <div id="groups"></div>
       <div id="pages"></div>
     </section>

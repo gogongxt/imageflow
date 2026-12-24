@@ -110,9 +110,20 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     assert.match(item.url,/\.webp$/);
     assert.equal((await fetch(item.url)).headers.get('content-type'),'image/webp');
     assert.equal((await fetch(base+item.thumb)).status,401);
+    assert.equal((await fetch(base+'/api/preview/'+item.id)).status,401);
     await page.click('[href="#gallery"]');
     await page.waitForFunction(()=>document.querySelector('.tile img')?.naturalWidth>0);
+    for (const query of ['Sample.PNG', item.url]) {
+      const search = page.waitForResponse(r=>r.url().includes('/api/images/search?'));
+      await page.fill('#search',query);
+      const found = await search;
+      assert.equal(found.request().method(),'POST');
+      assert.ok(!found.url().includes(query));
+      assert.equal((await found.json()).items[0].id,item.id);
+    }
     await page.click('.tile');
+    await page.waitForFunction(()=>document.querySelector('#preview img').naturalWidth>0);
+    assert.equal(await page.getAttribute('#preview img','src'),'/api/preview/'+item.id);
     await page.click('#preview .danger');
     await page.click('#submit');
     await page.waitForSelector('#groups .placeholder');
