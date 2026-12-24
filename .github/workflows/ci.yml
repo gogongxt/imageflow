@@ -1,0 +1,120 @@
+name: Verify and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Verify browser bundle
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm run build
+          git diff --exit-code -- web/app.js
+      - name: Go tests
+        run: |
+          test -z "$(gofmt -l cmd internal web/embed.go)"
+          make test
+          go test -race -tags nodynamic ./...
+      - name: Cross-compile and test the live server in Chromium
+        run: |
+          make release VERSION=ci
+          npx --no-install playwright-core install --with-deps --only-shell chromium
+          npm test
+      - name: Verify the default Compose sandbox
+        env:
+          IMGROOST_IMAGE: imgroost:ci
+        run: |
+          docker build -t imgroost:ci .
+          sudo install -d -m 700 -o 10001 -g 10001 data
+          openssl rand -hex 24 | docker compose run --rm -T imgroost setup --password-stdin > /dev/null
+          docker compose up --wait --wait-timeout 60
+          curl -fsS http://127.0.0.1:61022/api/session | jq -e '.authenticated == false'
+          docker compose down
+          docker compose run --rm -T imgroost doctor
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+          cache: false
+      - name: Package release binaries
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version=${GITHUB_REF_NAME#v}
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "MINOR=${version%.*}" >> "$GITHUB_ENV"
+          make release VERSION="$version"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Export loadable images for offline installation
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" --provenance=false --output "type=docker,dest=$RUNNER_TEMP/$arch.tar" -t "$IMAGE:$VERSION" .
+            gzip -c "$RUNNER_TEMP/$arch.tar" > "dist/imgroost-docker-$arch.tar.gz"
+          done
+          docker load -i dist/imgroost-docker-amd64.tar.gz
+          test "$(docker run --rm "$IMAGE:$VERSION" version)" = "$VERSION"
+          cp compose.yaml dist/
+          (cd dist && sha256sum *.tar.gz compose.yaml > SHA256SUMS)
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish multi-platform manifest
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            VERSION=${{ env.VERSION }}
+            REVISION=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:${{ env.MINOR }}
+            ${{ env.IMAGE }}:latest
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign image and checksums using GitHub OIDC
+        run: |
+          cosign sign --yes "$IMAGE@${{ steps.image.outputs.digest }}"
+          cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf 'Image: `%s@%s`\n\n[Deployment instructions](https://github.com/%s/blob/%s/README.md) · [Changes](https://github.com/%s/blob/%s/CHANGELOG.md)\n\nUse `imgroost-docker-ARCH.tar.gz` with `docker load` for offline installation.\n' "$IMAGE" '${{ steps.image.outputs.digest }}' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "ImgRoost $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release.md" dist/*.tar.gz dist/compose.yaml dist/SHA256SUMS*

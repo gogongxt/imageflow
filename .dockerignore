@@ -1,0 +1,8 @@
+**
+!LICENSE
+!dist/
+!dist/NOTICE
+!dist/amd64/
+!dist/amd64/imgroost
+!dist/arm64/
+!dist/arm64/imgroost
