@@ -8,7 +8,7 @@ abbrlink: "ccf4d1a5"
 
 ImageFlow has one administrator. If you haven't created the account yet, start with [Getting started](README.md).
 
-![Sign in with two-factor authentication enabled](login.png)
+![Sign in to ImageFlow](login.png)
 
 ## Enroll an authenticator
 

@@ -1,6 +1,6 @@
 interface Session {
   authenticated: boolean; user?: string; csrf?: string; publicURL?: string;
-  setupRequired: boolean; totp: boolean; maxBytes: number; version: string;
+  setupRequired: boolean; totp?: boolean; maxBytes: number; version: string;
   trusted?: boolean;
 }
 interface Picture {
@@ -36,13 +36,10 @@ const messages = {
   confirm: ["确定", "Confirm"],
   next: ["下一步", "Next"],
   back: ["上一步", "Back"],
-  docs: ["使用文档 ↗", "Docs ↗"],
-  source: ["源代码 ↗", "Source ↗"],
+  docs: ["使用文档", "Docs"],
+  source: ["源代码", "Source"],
   // Sign in and first run
-  poster: ["你的个人图床", "Your image library"],
-  tagline: ["批量上传，随手转格式，用链接分享图片。", "Upload in batches, convert images and share a link."],
-  welcome: ["欢迎回来", "Welcome back"],
-  signInInfo: ["登录 ImageFlow，管理你的图片。", "Sign in to manage your images."],
+  welcome: ["登录 ImageFlow", "Sign in to ImageFlow"],
   user: ["用户名", "Username"],
   enterUser: ["请输入用户名", "Enter your username"],
   password: ["密码", "Password"],
@@ -91,15 +88,15 @@ const messages = {
   uploadImages: ["上传图片", "Upload images"],
   limit: ["单张不超过 {0}", "Up to {0} per image"],
   drop: ["拖放图片到这里", "Drop images here"],
-  paste: ["支持批量上传，也可以直接粘贴", "Select multiple files or paste images"],
+  paste: ["或从剪贴板粘贴", "Or paste from your clipboard"],
   choose: ["选择图片", "Choose images"],
   format: ["输出格式", "Format"],
   original: ["原图", "Original"],
   quality: ["画质", "Quality"],
-  privacy: ["持有直链的任何人都能查看图片。原图保留位置等元数据。", "Anyone with a link can view the image. Original files retain metadata, including location."],
+  privacy: ["链接公开可访问，原图可能包含位置信息。", "Anyone with the link can view the image. Originals may include location data."],
+  publicLink: ["持有链接的任何人都能查看图片。", "Anyone with the link can view the image."],
   history: ["上传记录", "Uploads"],
   clear: ["清除已完成", "Clear finished"],
-  emptyQueue: ["上传后，可在这里复制链接或 Markdown", "Copy links or Markdown here after uploading."],
   processing: ["处理中…", "Processing…"],
   progress: ["上传中 {0}%", "Uploading {0}%"],
   interrupted: ["连接中断，请重新上传", "Connection lost. Please upload again."],
@@ -147,13 +144,10 @@ const messages = {
   // Security and devices
   accountSecurity: ["账户与安全", "Account security"],
   account: ["登录账户", "Account"],
-  accountNote: ["修改用户名或密码后，其他会话和受信任设备将全部撤销。", "Changing your username or password ends all other sessions and revokes trusted devices."],
   edit: ["修改账户", "Edit account"],
   enabled: ["已开启", "Enabled"],
   disabled: ["未开启", "Not enabled"],
-  factorOn: ["在新设备登录时需要验证器动态码或一次性恢复码。", "New devices require an authenticator code or a single-use recovery code."],
-  factorOff: ["除了登录密码，再使用验证器动态码保护账户。", "Add a code from an authenticator app to protect your account."],
-  codesLeft: ["剩余恢复码：{0} 个", "Recovery codes remaining: {0}"],
+  codesLeft: [" · 剩余 {0} 个恢复码", " · Recovery codes left: {0}"],
   renewCodes: ["更换恢复码", "Replace codes"],
   renewQuestion: ["更换恢复码？", "Replace recovery codes?"],
   renewInfo: ["旧恢复码将全部失效，请保存新生成的 8 个恢复码。无需重新绑定验证器。", "All old codes will stop working. Save the eight new codes when they appear. Your authenticator stays connected."],
@@ -161,7 +155,7 @@ const messages = {
   turnOn: ["开启两步验证", "Enable 2FA"],
   devices: ["会话与设备", "Sessions & devices"],
   revokeAll: ["全部撤销", "Revoke all"],
-  deviceInfo: ["撤销会话将退出对应登录；撤销设备后，下次登录需重新验证。", "Revoking a session signs it out. A revoked device must verify again at the next sign-in."],
+  deviceInfo: ["撤销不认识的会话或受信任设备。", "Revoke sessions or trusted devices you don’t recognize."],
   rotation: ["保存后，其他会话和受信任设备将全部撤销。", "Saving ends all other sessions and revokes all trusted devices."],
   newPassword: ["新密码（留空则不修改）", "New password (leave blank to keep yours)"],
   confirmNew: ["确认新密码", "Confirm new password"],
@@ -356,7 +350,6 @@ async function start() {
     $('#account').textContent = $('#username').textContent = session.user!;
     translated($('#limit'), 'limit', size(session.maxBytes));
     translated($('#factor'), session.totp ? 'enabled' : 'disabled');
-    translated($('#factor-info'), session.totp ? 'factorOn' : 'factorOff');
     $('#renew-codes').hidden = !session.totp;
     $('#codes-left').hidden = true;
     translated(toggleTotp, session.totp ? 'turnOff' : 'turnOn');
@@ -365,7 +358,9 @@ async function start() {
   } else {
     view = '';
     for (const node of document.querySelectorAll<HTMLElement>('#home, #library, #security')) node.hidden = true;
-    $('#trust').hidden = !session.totp;
+    $('#otp').hidden = $('#trust').hidden = true;
+    $<HTMLInputElement>('#otp input').required = false;
+    translated($('button', login), 'signIn');
     document.title = (session.setupRequired ? t('setup') : t('signIn')) + ' · ImageFlow';
     if (!session.setupRequired && !matchMedia('(pointer: coarse)').matches) $('input', login).focus();
   }
@@ -658,6 +653,7 @@ const queue = $('#queue');
 const quality = $<HTMLInputElement>('#quality');
 const format = () => $<HTMLInputElement>('[name=format]:checked').value;
 function updateFormat() {
+  translated($('#privacy'), format() === 'original' ? 'privacy' : 'publicLink');
   $('#quality-line').hidden = !['webp', 'jpeg'].includes(format());
   $('output').textContent = quality.value;
 }
@@ -688,7 +684,7 @@ document.onpaste = event => {
 function updateQueue() {
   const count = queue.childElementCount;
   $('#count').textContent = count ? String(count) : '';
-  $('#empty-queue').hidden = !!count;
+  $('#uploads').hidden = !count;
   $('#clear').hidden = !queue.querySelector('.done');
 }
 $('#clear').onclick = () => {
@@ -904,14 +900,6 @@ function changeImage(image: Picture, command: 'trash' | 'restore' | 'purge') {
 }
 
 // Security settings
-function settingRow(title: string, detail: string, action?: HTMLButtonElement) {
-  const row = el('div', 'row');
-  const info = el('div', 'details');
-  info.append(el('strong', '', title), el('small', '', detail));
-  row.append(info);
-  if (action) row.append(action);
-  return row;
-}
 function factorField() {
   const code = input('code', t('code'));
   const field = $<HTMLInputElement>('input', code);
@@ -1001,19 +989,38 @@ async function loadDevices() {
     container.replaceChildren(...(items.length ? items.map(deviceRow) : [el('div', 'placeholder', t('noDevices'))]));
   } catch (err) { if (loading.isConnected) retry(container, err, loadDevices); }
 }
+function browserName(agent: string) {
+  const browser = /Edg(?:A|iOS)?\//.test(agent) ? 'Edge' : /Firefox\/|FxiOS\//.test(agent) ? 'Firefox'
+    : /Chrome\/|CriOS\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : '';
+  const platform = ['iPhone', 'iPad', 'Android', 'Windows', 'Macintosh', 'Linux'].find(name => agent.includes(name));
+  if (!browser || !platform) return agent;
+  return `${browser} · ${platform === 'Macintosh' ? 'macOS' : platform}`;
+}
 function deviceRow(device: Device) {
   const kind = device.kind === 'device' ? t('trusted') : t('session');
   const current = device.current && device.kind === 'session';
   const title = `${kind}${device.current ? t('current') : ''}`;
-  return settingRow(title, t('expiry', device.agent, date(device.expires, true)),
-    button('revoke', () => ask({
-      title: t(device.kind === 'device' ? 'revokeDevice' : 'revokeSession'), message: current ? t('endCurrent') : device.agent, action: t('revoke'), danger: true,
-      run: async () => {
-        await api('revoke', { id: device.id });
-        if (current) location.replace('/');
-        else loadDevices();
-      },
-    }), '', 'danger'));
+  const row = el('div', 'row');
+  const info = el('div', 'details');
+  info.append(el('strong', '', title));
+  const browser = browserName(device.agent);
+  const detail = t('expiry', browser, date(device.expires, true));
+  if (browser === device.agent) info.append(el('small', '', detail));
+  else {
+    const disclosure = el('details');
+    disclosure.append(el('summary', '', detail), el('small', '', device.agent));
+    info.append(disclosure);
+  }
+  row.append(info, button('revoke', () => ask({
+    title: t(device.kind === 'device' ? 'revokeDevice' : 'revokeSession'),
+    message: current ? t('endCurrent') : device.agent, action: t('revoke'), danger: true,
+    run: async () => {
+      await api('revoke', { id: device.id });
+      if (current) location.replace('/');
+      else loadDevices();
+    },
+  }), '', 'danger'));
+  return row;
 }
 $('#revoke-all').onclick = () => ask({
   title: t('revokeAllQuestion'), message: t('revokeAllInfo'),

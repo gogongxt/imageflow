@@ -42,7 +42,7 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     const errors = [];
     page.on('pageerror', e=>errors.push(e.message));
     page.on('console', m=>{if(m.type()==='error') errors.push(m.text())});
-    const shot = async name=>{if(process.env.SHOTS && locale === 'en-US') await page.screenshot({fullPage:true, path:join(process.env.SHOTS, name+'.png')})};
+    const shot = async name=>{if(process.env.SHOTS && locale === 'en-US') await page.screenshot({fullPage:true, animations:'disabled', path:join(process.env.SHOTS, name+'.png')})};
     await page.goto(base);
     await page.waitForSelector('#setup');
     await shot('setup');
@@ -91,6 +91,7 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     await page.click('[href="#security"]');
     await page.waitForSelector('#codes-left');
     assert.match(await page.textContent('#codes-left'), /7/);
+    await shot('security');
     await page.click('#renew-codes');
     await page.fill('#fields [name=password]', password);
     await page.fill('#fields [name=code]', recovery[1]);

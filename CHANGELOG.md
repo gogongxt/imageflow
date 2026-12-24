@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Simplify the light and dark interfaces, show uploads only when needed, and defer the trust option until sign-in actually requires a second factor.
 - Require an unused second factor for account edits when 2FA is enabled. Check the remaining recovery code count, replace codes without re-enrolling, or forget a trusted browser at sign-out.
 
 ## 0.2.0 · ImageFlow

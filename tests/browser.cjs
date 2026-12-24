@@ -51,7 +51,7 @@ async function exercise(locale) {
       if (url.startsWith('/api/setup') && (body.setupCode !== setupCode || body.user !== user)) return json({ error: text('设置码错误', 'Invalid setup code') }, 400);
       if (url.startsWith('/api/security/') && !url.endsWith('/enable') && body.password !== password) return json({ error: text('凭证无效', 'Invalid credentials') }, 401);
       switch (url) {
-        case '/api/session': return json({ authenticated, setupRequired, user, totp, maxBytes: 16777216, version: 'v0.2', csrf });
+        case '/api/session': return json({ authenticated, setupRequired, ...(authenticated ? { user, totp, csrf } : {}), maxBytes: 16777216, version: 'v0.2' });
         case '/api/setup/totp':
         case '/api/security/totp/start': return json(enrollment);
         case '/api/setup':
@@ -60,7 +60,7 @@ async function exercise(locale) {
           setupRequired = false; authenticated = true; totp = !!body.enrollment; generation++;
           return json({ recovery: totp ? recovery : [] });
         case '/api/login':
-          if (body.password !== password || body.user !== user || body.remember !== totp) return json({ error: text('登录失败', 'Sign in failed') }, 401);
+          if (body.password !== password || body.user !== user || body.remember !== Boolean(totp && body.code)) return json({ error: text('登录失败', 'Sign in failed') }, 401);
           if (totp && !body.code) return json({ needCode: true }, 202);
           authenticated = !totp || body.code === recovery[0];
           return json();
@@ -97,7 +97,7 @@ async function exercise(locale) {
       }
     });
     const screenshot = async name => {
-      if (process.env.SCREENSHOTS) await page.screenshot({ path: path.join(process.env.SCREENSHOTS, `${locale}-${name}.png`), fullPage: true });
+      if (process.env.SCREENSHOTS) await page.screenshot({ path: path.join(process.env.SCREENSHOTS, `${locale}-${name}.png`), fullPage: true, animations: 'disabled' });
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow: ' + name);
     };
     const click = selector => page.locator(selector).first().click();
@@ -105,10 +105,13 @@ async function exercise(locale) {
     const login = async () => {
       await fill('#login', 'user', user);
       await fill('#login', 'password', password);
-      assert.equal(await page.isVisible('#trust'), totp);
-      if (totp) await page.check('#login [name=remember]');
+      assert.equal(await page.isVisible('#trust'), false);
       await click('#login button');
-      if (totp) { await fill('#login', 'code', recovery[0]); await click('#login button'); }
+      if (totp) {
+        await fill('#login', 'code', recovery[0]);
+        await page.check('#login [name=remember]');
+        await click('#login button');
+      }
       await page.waitForSelector('#choose');
     };
     const onboard = async () => {
@@ -161,6 +164,7 @@ async function exercise(locale) {
     assert.equal(uploads.length, 2);
     assert.match(uploads[0], /name="format"\r\n\r\nwebp/);
     assert.match(uploads[1], /name="quality"\r\n\r\n72/);
+    await screenshot('uploads');
     await click('#queue .actions button');
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^https:\/\/admin.test\/i\/[12].png$/);
     await click('#queue .actions button:nth-child(2)');

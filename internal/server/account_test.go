@@ -151,6 +151,12 @@ func TestProtectedEditsAndRecoveryRotation(t *testing.T) {
 	c := &client{t, h, map[string]*http.Cookie{}, ""}
 	other := &client{t, h, map[string]*http.Cookie{}, ""}
 	c.api("security/recovery", response{}, 401)
+	info := c.api("session", nil, 200)
+	for _, key := range []string{"totp", "trusted", "csrf", "user"} {
+		if _, found := info[key]; found {
+			t.Fatalf("anonymous session exposes %s", key)
+		}
+	}
 	c.api("login", credentials{User: "admin", Password: testPass, Code: en.Recovery[0], Remember: true}, 200)
 	c.refresh(true)
 	remaining := func(want int) {

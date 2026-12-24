@@ -69,8 +69,9 @@ func (a *app) sessionInfo(w http.ResponseWriter, r *http.Request) {
 		internal(w, err)
 		return
 	}
-	v := response{"authenticated": ok, "maxBytes": MaxBytes, "totp": enabled, "setupRequired": !exists, "version": a.Version}
+	v := response{"authenticated": ok, "maxBytes": MaxBytes, "setupRequired": !exists, "version": a.Version}
 	if ok {
+		v["totp"] = enabled
 		if device := a.cookie(r, "device"); enabled && device != nil {
 			trusted, err := a.trustedDevice(device)
 			if err != nil {
