@@ -1,6 +1,7 @@
 interface Session {
   authenticated: boolean; user?: string; csrf?: string; publicURL?: string;
   setupRequired: boolean; totp: boolean; maxBytes: number; version: string;
+  trusted?: boolean;
 }
 interface Picture {
   id: number; url: string; thumb: string; name: string; size: number;
@@ -85,6 +86,7 @@ const messages = {
   saved: ["我已保存恢复码", "I’ve saved my codes"],
   signOutQuestion: ["退出登录？", "Sign out?"],
   signOutInfo: ["将结束当前会话，未完成的上传会中断。", "This ends your session and interrupts any uploads still in progress."],
+  forget: ["取消信任此浏览器，下次登录需再次验证", "Forget this browser and require a code next time"],
   // Uploads and clipboard
   uploadImages: ["上传图片", "Upload images"],
   limit: ["单张不超过 {0}", "Up to {0} per image"],
@@ -151,6 +153,10 @@ const messages = {
   disabled: ["未开启", "Not enabled"],
   factorOn: ["在新设备登录时需要验证器动态码或一次性恢复码。", "New devices require an authenticator code or a single-use recovery code."],
   factorOff: ["除了登录密码，再使用验证器动态码保护账户。", "Add a code from an authenticator app to protect your account."],
+  codesLeft: ["剩余恢复码：{0} 个", "Recovery codes remaining: {0}"],
+  renewCodes: ["更换恢复码", "Replace codes"],
+  renewQuestion: ["更换恢复码？", "Replace recovery codes?"],
+  renewInfo: ["旧恢复码将全部失效，请保存新生成的 8 个恢复码。无需重新绑定验证器。", "All old codes will stop working. Save the eight new codes when they appear. Your authenticator stays connected."],
   turnOff: ["关闭两步验证", "Disable 2FA"],
   turnOn: ["开启两步验证", "Enable 2FA"],
   devices: ["会话与设备", "Sessions & devices"],
@@ -351,6 +357,8 @@ async function start() {
     translated($('#limit'), 'limit', size(session.maxBytes));
     translated($('#factor'), session.totp ? 'enabled' : 'disabled');
     translated($('#factor-info'), session.totp ? 'factorOn' : 'factorOff');
+    $('#renew-codes').hidden = !session.totp;
+    $('#codes-left').hidden = true;
     translated(toggleTotp, session.totp ? 'turnOff' : 'turnOn');
     toggleTotp.className = session.totp ? 'danger' : 'primary';
     navigate();
@@ -592,10 +600,18 @@ function copyActions(image: Picture) {
   return [button('copyLink', () => copy(url), 'chain'),
     button('markdown', () => copy(`![${alt}](<${url}>)`), 'code')];
 }
-$('#logout').onclick = () => ask({
-  title: t('signOutQuestion'), message: t('signOutInfo'), action: t('signOut'),
-  run: async () => { await api('logout', {}); location.replace('/'); },
-});
+$('#logout').onclick = () => {
+  const forget = el('label', 'check');
+  const check = el('input');
+  check.type = 'checkbox';
+  check.name = 'forget';
+  forget.append(check, t('forget'));
+  ask({
+    title: t('signOutQuestion'), message: t('signOutInfo'), action: t('signOut'),
+    fields: session.trusted ? [forget] : [],
+    run: async fields => { await api('logout', { forget: fields.has('forget') }); location.replace('/'); },
+  });
+};
 
 // Browser back/forward restores the selected page without retaining stale results.
 let view = '';
@@ -896,6 +912,23 @@ function settingRow(title: string, detail: string, action?: HTMLButtonElement) {
   if (action) row.append(action);
   return row;
 }
+function factorField() {
+  const code = input('code', t('code'));
+  const field = $<HTMLInputElement>('input', code);
+  field.autocomplete = 'one-time-code';
+  field.spellcheck = false;
+  field.autocapitalize = 'none';
+  return code;
+}
+$('#renew-codes').onclick = () => ask({
+  title: t('renewQuestion'), message: t('renewInfo') + ' ' + t('rotation'), action: t('renewCodes'),
+  fields: [input('password', t('currentPassword'), true), factorField()],
+  run: async fields => {
+    const result = await api<Recovery>('security/recovery', Object.fromEntries(fields));
+    showRecovery(result.recovery);
+    await start();
+  },
+});
 $('#edit-account').onclick = () => {
   const user = input('user', t('user'));
   const username = $<HTMLInputElement>('input', user);
@@ -911,10 +944,10 @@ $('#edit-account').onclick = () => {
     field.placeholder = t('length');
   }
   ask({ title: t('edit'), message: t('rotation'), action: t('save'),
-    fields: [user, input('password', t('currentPassword'), true), ...passwordFields],
+    fields: [user, input('password', t('currentPassword'), true), ...passwordFields, ...(session.totp ? [factorField()] : [])],
     run: async fields => {
       const { user, password: newPassword } = validateAccount(fields, true);
-      await api('security/account', { user, password: fields.get('password'), newPassword });
+      await api('security/account', { user, password: fields.get('password'), newPassword, code: fields.get('code') ?? '' });
       await start();
       toast(t('updated'));
     },
@@ -933,13 +966,8 @@ function enableTotp(data: Enrollment) {
 toggleTotp.onclick = () => {
   const password = input('password', t('currentPassword'), true);
   if (session.totp) {
-    const code = input('code', t('code'));
-    const field = $<HTMLInputElement>('input', code);
-    field.autocomplete = 'one-time-code';
-    field.spellcheck = false;
-    field.autocapitalize = 'none';
     ask({ title: t('disableQuestion'), message: t('disableInfo') + ' ' + t('rotation'),
-      fields: [password, code], action: t('disable'), danger: true,
+      fields: [password, factorField()], action: t('disable'), danger: true,
       run: async fields => {
         await api('security/totp/disable', { password: fields.get('password'), code: String(fields.get('code')).trim() });
         await start();
@@ -959,10 +987,18 @@ async function loadDevices() {
   const container = $('#devices');
   const loading = el('div', 'placeholder', t('loading'));
   container.replaceChildren(loading);
+  const left = $('#codes-left');
+  left.hidden = true;
   try {
-    const { items } = await api<{ items: Device[] }>('devices');
+    const { items, recoveryRemaining } = await api<{ items: Device[]; recoveryRemaining: number }>('devices');
     if (!loading.isConnected) return;
-    container.replaceChildren(...(items?.length ? items.map(deviceRow) : [el('div', 'placeholder', t('noDevices'))]));
+    session.trusted = items.some(item => item.kind === 'device' && item.current);
+    if (session.totp) {
+      translated(left, 'codesLeft', recoveryRemaining);
+      left.classList.toggle('low', recoveryRemaining <= 2);
+      left.hidden = false;
+    }
+    container.replaceChildren(...(items.length ? items.map(deviceRow) : [el('div', 'placeholder', t('noDevices'))]));
   } catch (err) { if (loading.isConnected) retry(container, err, loadDevices); }
 }
 function deviceRow(device: Device) {

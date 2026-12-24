@@ -65,6 +65,7 @@ async function exercise(locale) {
           authenticated = !totp || body.code === recovery[0];
           return json();
         case '/api/security/account':
+          if (totp && body.code !== recovery[2]) return json({ error: 'Missing factor' }, 400);
           user = body.user; password = body.newPassword || password; generation++; return json();
         case '/api/security/totp/enable':
           if (body.password || body.enrollment !== enrollment.enrollment || body.code !== '123456') return json({ error: text('验证码错误', 'Invalid verification code') }, 400);
@@ -88,7 +89,7 @@ async function exercise(locale) {
         case '/api/trash': trash.push(remove(images, body.id)); return json();
         case '/api/restore': images.unshift(remove(trash, body.id)); return json();
         case '/api/purge': remove(trash, body.id); return json();
-        case '/api/devices': return json({ items: devices });
+        case '/api/devices': return json({ items: devices, recoveryRemaining: totp ? 6 : 0 });
         case '/api/revoke': remove(devices, body.id); return json();
         case '/api/revoke-all':
         case '/api/logout': authenticated = false; return json();
@@ -229,6 +230,7 @@ async function exercise(locale) {
     assert.equal(devices.length, 1);
     await click('#edit-account');
     await fill('#fields', 'user', 'alice');
+    await fill('#fields', 'code', recovery[2]);
     await fill('#fields', 'password', 'wrong');
     await click('#submit');
     await page.getByText(text('凭证无效', 'Invalid credentials')).waitFor();

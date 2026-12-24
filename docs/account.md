@@ -20,13 +20,17 @@ If your code is rejected, check the time on both the server and your phone. Wait
 
 ## Update your account
 
-- Confirm your current password before changing the username or password. Leave the new password blank to rename only. This does not update the label in your authenticator app.
+- Confirm your current password before changing the username or password. If two-factor authentication is on, also enter a fresh authenticator or recovery code, even on a trusted device. Leave the new password blank to rename only. This does not update the label in your authenticator app.
 - To disable two-factor authentication, enter your password and an unused authenticator or recovery code. To move to a new authenticator, disable and re-enable it. Save the new recovery codes; the previous set no longer works.
 - Changing credentials or two-factor settings replaces the current session and revokes every other session and trusted device.
 
+## Replace recovery codes
+
+**Security** shows how many codes are left, not the codes themselves. If you are running low or lose your copy, choose **Replace codes**. Confirm your password and an unused authenticator or recovery code. Save the new set of eight codes immediately. All previous codes stop working, other sessions and trusted devices are revoked, and your existing authenticator stays connected.
+
 ## Review devices
 
-A session lasts 12 hours. Trusting a browser lets it skip the second factor for 24 hours, but the password is still required. Signing out ends the current session, **not** the trust period. Never trust a shared device. Under **Security**, revoke individual sessions and devices or sign out everywhere.
+A session lasts 12 hours. Trusting a browser lets it skip the second factor for 24 hours, but the password is still required. Signing out ends the current session, **not** the trust period, unless you select **Forget this browser**. Never trust a shared device. Under **Security**, revoke individual sessions and devices or sign out everywhere.
 
 ## Recover access
 

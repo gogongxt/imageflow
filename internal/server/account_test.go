@@ -74,6 +74,7 @@ func TestFirstRun(t *testing.T) {
 		t.Fatal("unexpected recovery codes")
 	}
 	c.refresh(false)
+	c.api("security/recovery", response{"password": testPass}, 409)
 	c.api("setup", in, 409)
 	if _, e = NewSetupCode(s.root.Name()); e == nil {
 		t.Fatal("issued another setup code")
@@ -141,6 +142,93 @@ func TestAccountAndFactorChanges(t *testing.T) {
 	other.api("devices", nil, 401)
 	other.api("login", old, 401)
 	other.api("login", credentials{User: "me2", Password: testPass + "2"}, 200)
+}
+
+func TestProtectedEditsAndRecoveryRotation(t *testing.T) {
+	s, en := openTest(t)
+	h, err := s.Handler(Config{AdminURL: admin, PublicURL: public})
+	check(t, err)
+	c := &client{t, h, map[string]*http.Cookie{}, ""}
+	other := &client{t, h, map[string]*http.Cookie{}, ""}
+	c.api("security/recovery", response{}, 401)
+	c.api("login", credentials{User: "admin", Password: testPass, Code: en.Recovery[0], Remember: true}, 200)
+	c.refresh(true)
+	remaining := func(want int) {
+		t.Helper()
+		if got := c.api("devices", nil, 200)["recoveryRemaining"]; got != float64(want) {
+			t.Fatalf("recovery codes remaining: got %v want %d", got, want)
+		}
+	}
+	remaining(7)
+	edit := response{"user": "renamed", "password": testPass}
+	c.api("security/account", edit, 400)
+	edit["code"] = en.Recovery[0]
+	c.api("security/account", edit, 400)
+	edit["code"], edit["newPassword"] = en.Recovery[1], "short"
+	c.api("security/account", edit, 400)
+	remaining(7)
+	edit["newPassword"] = testPass + "!"
+	c.api("security/account", edit, 200)
+	c.refresh(true)
+	remaining(6)
+	creds := credentials{User: "renamed", Password: testPass + "!", Code: en.Recovery[2], Remember: true}
+	other.api("login", creds, 200)
+	other.refresh(true)
+	remaining(5)
+	rotate := response{"password": creds.Password, "code": en.Recovery[1]}
+	c.api("security/recovery", rotate, 400)
+	remaining(5)
+	code, err := totp.GenerateCode(en.Secret, time.Now())
+	check(t, err)
+	rotate["code"] = code
+	csrf := c.csrf
+	c.csrf = ""
+	c.api("security/recovery", rotate, 403)
+	c.csrf = csrf
+	fresh := c.api("security/recovery", rotate, 200)["recovery"].([]any)
+	if len(fresh) != 8 {
+		t.Fatal("expected eight replacement codes")
+	}
+	c.refresh(true)
+	remaining(8)
+	other.api("devices", nil, 401)
+	creds.Code = ""
+	other.api("login", creds, 202)
+	for _, invalid := range []string{en.Recovery[3], code} {
+		creds.Code = invalid
+		other.api("login", creds, 401)
+	}
+	creds.Code = fresh[0].(string)
+	other.api("login", creds, 200)
+	remaining(7)
+}
+
+func TestForgetBrowserOnLogout(t *testing.T) {
+	s, en := openTest(t)
+	h, err := s.Handler(Config{AdminURL: admin, PublicURL: public})
+	check(t, err)
+	c := &client{t, h, map[string]*http.Cookie{}, ""}
+	other := &client{t, h, map[string]*http.Cookie{}, ""}
+	creds := credentials{User: "admin", Password: testPass, Remember: true}
+	for i, browser := range []*client{c, other} {
+		creds.Code = en.Recovery[i]
+		browser.api("login", creds, 200)
+		browser.refresh(true)
+		if browser.api("session", nil, 200)["trusted"] != true {
+			t.Fatal("trusted device not recognized")
+		}
+	}
+	name := "__Host-if-device"
+	remembered := c.cookies[name]
+	c.api("logout", response{"forget": true}, 200)
+	if c.cookies[name].MaxAge >= 0 {
+		t.Fatal("device cookie not cleared")
+	}
+	c.cookies[name] = remembered
+	creds.Code = ""
+	c.api("login", creds, 202)
+	other.api("logout", response{}, 200)
+	other.api("login", creds, 200)
 }
 
 func TestImagePaths(t *testing.T) {

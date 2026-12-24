@@ -54,6 +54,14 @@ func (a *app) protect(next http.HandlerFunc) http.HandlerFunc {
 		next(w, r)
 	}
 }
+func (a *app) trustedDevice(device []byte) (bool, error) {
+	if device == nil {
+		return false, nil
+	}
+	var trusted bool
+	err := a.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM sessions WHERE kind='device' AND hash=? AND expires>?)`, device, now()).Scan(&trusted)
+	return trusted, err
+}
 func (a *app) sessionInfo(w http.ResponseWriter, r *http.Request) {
 	user, csrf, ok := a.current(r)
 	var exists, enabled bool
@@ -63,6 +71,14 @@ func (a *app) sessionInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	v := response{"authenticated": ok, "maxBytes": MaxBytes, "totp": enabled, "setupRequired": !exists, "version": a.Version}
 	if ok {
+		if device := a.cookie(r, "device"); enabled && device != nil {
+			trusted, err := a.trustedDevice(device)
+			if err != nil {
+				internal(w, err)
+				return
+			}
+			v["trusted"] = trusted
+		}
 		v["user"] = user
 		v["csrf"] = csrf
 		v["publicURL"] = a.PublicURL
@@ -139,12 +155,12 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	device := a.cookie(r, "device")
-	var trusted int
-	if e := a.db.QueryRow("SELECT count(*) FROM sessions WHERE hash=? AND kind='device' AND expires>?", device, now()).Scan(&trusted); e != nil {
-		internal(w, e)
+	trusted, err := a.trustedDevice(device)
+	if err != nil {
+		internal(w, err)
 		return
 	}
-	if secret != "" && trusted == 0 && in.Code == "" {
+	if secret != "" && !trusted && in.Code == "" {
 		send(w, 202, response{"needCode": true})
 		return
 	}
@@ -152,7 +168,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	session, remember := random(32), random(32)
 	const deviceTTL = 24 * 3600
 	e := a.transaction(func(tx *sql.Tx) error {
-		if secret != "" && trusted == 0 {
+		if secret != "" && !trusted {
 			if err := checkFactor(tx, secret, strings.TrimSpace(in.Code)); err != nil {
 				return err
 			}
@@ -168,7 +184,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec("DELETE FROM sessions WHERE expires<=? OR hash=?", now(), a.cookie(r, "session")); err != nil {
 			return err
 		}
-		if secret != "" && in.Remember && trusted == 0 {
+		if secret != "" && in.Remember && !trusted {
 			if _, err := tx.Exec("INSERT INTO sessions(hash,kind,agent,expires,csrf) VALUES(?,'device',?,?,'')", digest(remember), agent, now()+deviceTTL); err != nil {
 				return err
 			}
@@ -184,17 +200,29 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.setCookie(w, "session", session, loginTTL)
-	if secret != "" && in.Remember && trusted == 0 {
+	if secret != "" && in.Remember && !trusted {
 		a.setCookie(w, "device", remember, deviceTTL)
 	}
 	success(w)
 }
 func (a *app) logout(w http.ResponseWriter, r *http.Request) {
-	if _, e := a.db.Exec("DELETE FROM sessions WHERE hash=? AND kind='session'", a.cookie(r, "session")); e != nil {
+	var in struct{ Forget bool }
+	if r.ContentLength != 0 && !parse(w, r, &in) {
+		return
+	}
+	var device []byte
+	if in.Forget {
+		device = a.cookie(r, "device")
+	}
+	if _, e := a.db.Exec(`DELETE FROM sessions WHERE (kind='session' AND hash=?) OR (kind='device' AND hash=?)`, a.cookie(r, "session"), device); e != nil {
 		internal(w, e)
 		return
 	}
-	a.setCookie(w, "session", "", -1)
+	if in.Forget {
+		a.clear(w)
+	} else {
+		a.setCookie(w, "session", "", -1)
+	}
 	success(w)
 }
 func (a *app) revokeAll(w http.ResponseWriter, r *http.Request) {
@@ -238,7 +266,12 @@ func (a *app) devices(w http.ResponseWriter, r *http.Request) {
 		internal(w, e)
 		return
 	}
-	send(w, 200, response{"items": items})
+	var remaining int
+	if err := a.db.QueryRow("SELECT count(*) FROM recovery").Scan(&remaining); err != nil {
+		internal(w, err)
+		return
+	}
+	send(w, 200, response{"items": items, "recoveryRemaining": remaining})
 }
 func (a *app) revoke(w http.ResponseWriter, r *http.Request) {
 	var in struct{ ID int64 }

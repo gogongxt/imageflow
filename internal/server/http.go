@@ -135,7 +135,8 @@ func (s *Store) Handler(c Config) (http.Handler, error) {
 		"POST /api/security/account":      a.changeAccount,
 		"POST /api/security/totp/start":   a.startTOTP,
 		"POST /api/security/totp/enable":  a.enableTOTP,
-		"POST /api/security/totp/disable": a.disableTOTP,
+		"POST /api/security/totp/disable": a.changeFactor,
+		"POST /api/security/recovery":     a.changeFactor,
 		"GET /api/images":                 a.gallery, "GET /api/preview/{id}": a.preview, "POST /api/upload": a.upload,
 		"POST /api/trash": a.changeImage, "POST /api/restore": a.changeImage, "POST /api/purge": a.changeImage,
 	} {

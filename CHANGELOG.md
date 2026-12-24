@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Require an unused second factor for account edits when 2FA is enabled. Check the remaining recovery code count, replace codes without re-enrolling, or forget a trusted browser at sign-out.
+
 ## 0.2.0 · ImageFlow
 
 - New product name, responsive web interface, dark mode, and public documentation built with NoteFlow.

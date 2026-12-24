@@ -244,7 +244,7 @@ func (a *app) enableTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 	a.replaceIdentity(w, r, false, func(tx *sql.Tx) ([]string, error) { return setFactor(tx, secret, step) })
 }
-func (a *app) disableTOTP(w http.ResponseWriter, r *http.Request) {
+func (a *app) changeFactor(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Password, Code string }
 	if !parse(w, r, &in) || !a.beginAccount(w, r, true) {
 		return
@@ -262,16 +262,20 @@ func (a *app) disableTOTP(w http.ResponseWriter, r *http.Request) {
 		if err := checkFactor(tx, secret, strings.TrimSpace(in.Code)); err != nil {
 			return nil, err
 		}
-		return setFactor(tx, "", -1)
+		if r.URL.Path == "/api/security/totp/disable" {
+			return setFactor(tx, "", -1)
+		}
+		return replaceRecovery(tx, true)
 	})
 }
 func (a *app) changeAccount(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Password, User, NewPassword string }
+	var in struct{ Password, User, NewPassword, Code string }
 	if !parse(w, r, &in) || !a.beginAccount(w, r, true) {
 		return
 	}
 	defer a.account.Unlock()
-	if _, ok := a.verifyPassword(w, r, credentials{Password: in.Password}, false); !ok {
+	secret, ok := a.verifyPassword(w, r, credentials{Password: in.Password}, false)
+	if !ok {
 		return
 	}
 	if !validUser(in.User) || in.NewPassword != "" && !validPassword(in.NewPassword) {
@@ -279,6 +283,11 @@ func (a *app) changeAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.replaceIdentity(w, r, false, func(tx *sql.Tx) ([]string, error) {
+		if secret != "" {
+			if err := checkFactor(tx, secret, strings.TrimSpace(in.Code)); err != nil {
+				return nil, err
+			}
+		}
 		if in.NewPassword == "" {
 			_, err := tx.Exec("UPDATE admin SET user=?", in.User)
 			return nil, err

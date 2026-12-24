@@ -190,7 +190,11 @@
           <div class="heading"><h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg><span data-i18n="totp"></span></h2></div>
           <strong id="factor"></strong>
           <p id="factor-info"></p>
-          <button id="toggle-totp"></button>
+          <p id="codes-left" hidden></p>
+          <div class="factor-actions">
+            <button id="renew-codes" hidden data-i18n="renewCodes"></button>
+            <button id="toggle-totp"></button>
+          </div>
         </section>
       </div>
       <section class="panel management">

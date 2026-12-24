@@ -105,7 +105,10 @@ main:has(#auth:not([hidden])) { display:grid; align-items:center; margin-block:2
 .management h2 .icon { color:var(--accent); width:22px; height:22px }
 .management strong { overflow-wrap:anywhere }
 .security-grid strong { margin:10px 0 5px; font-size:16px }
-.security-grid button { margin-top:auto }
+.security-grid .management > :last-child { margin-top:auto }
+.factor-actions { display:flex; flex-wrap:wrap; gap:8px }
+#codes-left { margin-top:-12px; font-weight:550 }
+#codes-left.low { color:var(--red) }
 #factor { color:var(--accent) }
 form label { display:block; font-size:14px; margin:16px auto 0; font-weight:550 }
 form input:not([type=checkbox]) { width:100%; margin-top:6px; padding:11px 14px; border:1px solid var(--line); border-radius:10px; background:var(--page); font-size:16px; font-weight:400 }

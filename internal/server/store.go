@@ -203,11 +203,16 @@ func setFactor(tx *sql.Tx, secret string, step int64) ([]string, error) {
 	if _, err := tx.Exec("UPDATE admin SET secret=?,last_step=? WHERE id=1", secret, step); err != nil {
 		return nil, err
 	}
+	return replaceRecovery(tx, secret != "")
+}
+
+// Rotating recovery codes must not reset the authenticator's replay counter.
+func replaceRecovery(tx *sql.Tx, enabled bool) ([]string, error) {
 	if _, err := tx.Exec("DELETE FROM recovery"); err != nil {
 		return nil, err
 	}
 	codes := []string{}
-	if secret != "" {
+	if enabled {
 		for range 8 {
 			code := random(12)
 			if _, err := tx.Exec("INSERT INTO recovery VALUES(?)", digest(code)); err != nil {
