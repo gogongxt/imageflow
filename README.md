@@ -12,9 +12,16 @@ Paste a screenshot, drop a batch of photos, or import a directory. Copy direct l
 
 ![ImageFlow upload workspace](docs/upload.png)
 
+<details>
+<summary>Preview the gallery</summary>
+
+![ImageFlow gallery with thumbnails grouped by date](docs/gallery.png)
+
+</details>
+
 - **One administrator.** Create your account in the browser. Optional authenticator codes, single-use recovery codes, and revocable sessions. No registration or anonymous uploads.
 - **Stable links.** Keep the original bytes and relative paths on import. Choose the public hostname and path prefix separately from the admin site.
-- **Upload and browse.** Keep originals or convert to JPEG, PNG, or WebP. Search by filename or direct link, filter by month, sort by date or size, and restore trashed images at the same URL.
+- **Upload and browse.** Keep originals or convert to JPEG, PNG, or WebP. Search by filename or direct link, filter by year, month or day, sort by date or size, and restore trashed images at the same URL.
 - **English and Simplified Chinese.** Responsive layouts, dark mode, and no third-party scripts or fonts.
 
 **Direct links are public.** Anyone with an image URL can see the file. Originals retain metadata, including GPS coordinates. This is not a private photo vault.
@@ -25,7 +32,7 @@ You need Linux (amd64 or arm64) and Docker Compose v2. Use a new directory. The 
 
 ```sh
 mkdir imageflow && cd imageflow
-curl -fLO https://github.com/gogongxt/imageflow/releases/download/v0.2.0/compose.yaml
+curl -fLO https://github.com/gogongxt/imageflow/releases/download/v0.3.0/compose.yaml
 sudo install -d -m 700 -o 10001 -g 10001 data
 docker compose up -d --wait
 docker compose exec imageflow /imageflow setup-code

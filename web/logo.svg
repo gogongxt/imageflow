@@ -1,11 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
   <defs>
-    <linearGradient id="sky" x1="0" x2="1" y1="0" y2="1">
-      <stop stop-color="#6089ff"/><stop offset="1" stop-color="#3a40cd"/>
+    <linearGradient id="base" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#f6f7fa"/>
+    </linearGradient>
+    <path id="petal" d="M-10 0C-10-13 13-10 13-26a13 13 0 0 0-26 0C-13-14-13-7-10 0Z"/>
+    <clipPath id="overlap"><use href="#petal" transform="rotate(-45)"/></clipPath>
+    <linearGradient id="orange" x1=".35" x2=".55" y2=".85">
+      <stop stop-color="#ffbd11"/><stop offset="1" stop-color="#ff5102"/>
+    </linearGradient>
+    <linearGradient id="yellow" href="#orange">
+      <stop stop-color="#ffed12"/><stop offset="1" stop-color="#ffab00"/>
+    </linearGradient>
+    <linearGradient id="lime" href="#orange">
+      <stop stop-color="#b9eb1a"/><stop offset="1" stop-color="#37ba12"/>
+    </linearGradient>
+    <linearGradient id="mint" href="#orange">
+      <stop stop-color="#1ae7ba"/><stop offset="1" stop-color="#00a184"/>
+    </linearGradient>
+    <linearGradient id="blue" href="#orange">
+      <stop stop-color="#16cfff"/><stop offset="1" stop-color="#0063fc"/>
+    </linearGradient>
+    <linearGradient id="indigo" href="#orange">
+      <stop stop-color="#737dff"/><stop offset="1" stop-color="#4427f1"/>
+    </linearGradient>
+    <linearGradient id="orchid" href="#orange">
+      <stop stop-color="#f15bfa"/><stop offset="1" stop-color="#ab0ab8"/>
+    </linearGradient>
+    <linearGradient id="rose" href="#orange">
+      <stop stop-color="#ff6862"/><stop offset="1" stop-color="#fc0656"/>
     </linearGradient>
   </defs>
-  <rect width="48" height="48" rx="14" fill="url(#sky)"/>
-  <circle cx="15" cy="15" r="4.7" fill="#ffdc96"/>
-  <path fill="#fff" d="M6 27c16 3 17-21 35-14-13 0-13 22-35 14Z"/>
-  <path fill="#8bf0ed" d="M7 34c19 4 19-18 35-13-13 1-15 25-35 13Z"/>
+  <rect x=".5" y=".5" width="95" height="95" rx="24.5" fill="url(#base)" stroke="#162344" stroke-opacity=".1"/>
+  <g transform="translate(48 48)" fill-opacity=".91">
+    <use href="#petal" fill="url(#orange)"/>
+    <use href="#petal" fill="url(#yellow)" transform="rotate(45)"/>
+    <use href="#petal" fill="url(#lime)" transform="rotate(90)"/>
+    <use href="#petal" fill="url(#mint)" transform="rotate(135)"/>
+    <use href="#petal" fill="url(#blue)" transform="rotate(180)"/>
+    <use href="#petal" fill="url(#indigo)" transform="rotate(225)"/>
+    <use href="#petal" fill="url(#orchid)" transform="rotate(270)"/>
+    <use href="#petal" fill="url(#rose)" transform="rotate(315)"/>
+    <use href="#petal" fill="url(#orange)" clip-path="url(#overlap)"/>
+  </g>
 </svg>

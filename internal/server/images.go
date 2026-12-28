@@ -101,8 +101,8 @@ func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Invalid sort order.", "排序方式无效")
 		return
 	}
-	where := " FROM images WHERE deleted=? AND created>=? AND created<?"
-	args := []any{trash, start, end}
+	where := " FROM images WHERE deleted=?"
+	args := []any{trash}
 	// Keep searches out of request URLs and proxy access logs.
 	if r.Method == http.MethodPost {
 		var in struct{ Query string }
@@ -128,12 +128,34 @@ func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
 			internal(w, err)
 		}
 	}
+	filtered := where + " AND created>=? AND created<?"
+	filteredArgs := append(args, start, end)
+	result := response{}
 	var count int
-	if e := a.db.QueryRowContext(ctx, "SELECT COUNT(*)"+where, args...).Scan(&count); e != nil {
+	// Date choices span the whole search, not just the selected period or page.
+	if zone := q.Get("dates"); zone != "" {
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			fail(w, 400, "Invalid time zone.", "无效时区")
+			return
+		}
+		rows, err := a.db.QueryContext(ctx, "SELECT created"+where, args...)
+		if err != nil {
+			queryError(err)
+			return
+		}
+		days, total, err := galleryDates(rows, loc, start, end)
+		if err != nil {
+			queryError(err)
+			return
+		}
+		result["dates"] = days
+		count = total
+	} else if e := a.db.QueryRowContext(ctx, "SELECT COUNT(*)"+filtered, filteredArgs...).Scan(&count); e != nil {
 		queryError(e)
 		return
 	}
-	rows, e := a.db.QueryContext(ctx, "SELECT id,path,name,size,width,height,created"+where+" ORDER BY "+order+" LIMIT 60 OFFSET ?", append(args, (page-1)*60)...)
+	rows, e := a.db.QueryContext(ctx, "SELECT id,path,name,size,width,height,created"+filtered+" ORDER BY "+order+" LIMIT 60 OFFSET ?", append(filteredArgs, (page-1)*60)...)
 	if e != nil {
 		queryError(e)
 		return
@@ -153,7 +175,25 @@ func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
 		queryError(e)
 		return
 	}
-	send(w, 200, response{"items": items, "total": count})
+	result["items"], result["total"] = items, count
+	send(w, 200, result)
+}
+
+func galleryDates(rows *sql.Rows, loc *time.Location, start, end int64) (map[string]int, int, error) {
+	defer rows.Close()
+	days := make(map[string]int)
+	total := 0
+	for rows.Next() {
+		var created int64
+		if err := rows.Scan(&created); err != nil {
+			return nil, 0, err
+		}
+		days[time.Unix(created, 0).In(loc).Format(time.DateOnly)]++
+		if created >= start && created < end {
+			total++
+		}
+	}
+	return days, total, rows.Err()
 }
 
 func (a *app) public(w http.ResponseWriter, r *http.Request, p string) {

@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 · ImageFlow
 
-- Copy direct links or Markdown for completed uploads in display order. Retry temporary failures manually with the original conversion settings.
-- Search Gallery and Trash by filename, stored path or direct link. Combine a month filter with sorting by date or size.
-- Simplify the light and dark interfaces, show uploads only when needed, and defer the trust option until sign-in actually requires a second factor.
-- Require an unused second factor for account edits when 2FA is enabled. Check the remaining recovery code count, replace codes without re-enrolling, or forget a trusted browser at sign-out.
+- Browse Gallery and Trash by year, month or day. The desktop sidebar and mobile date picker count matches across all pages in your browser’s time zone.
+- Search by filename, stored path or direct link. Sort by date or file size without losing your search or date selection.
+- Copy direct links or Markdown for completed uploads in display order. Retry temporary failures with the original conversion settings.
+- Refresh the app icon, light and dark themes, mobile navigation and account settings. Show the upload queue only when needed and the trust option only when sign-in requires a second factor.
+- Require a fresh authenticator or recovery code for account edits when two-factor authentication is enabled. Check the remaining recovery code count, replace codes without re-enrolling, or forget a trusted browser at sign-out.
+- **Upgrade from 0.2.0:** [Back up your data](docs/backup.md), set `IMAGEFLOW_IMAGE=ghcr.io/gogongxt/imageflow:0.3.0` in `.env`, then run `docker compose pull && docker compose up -d --wait`. No database migration is required.
 
 ## 0.2.0 · ImageFlow
 

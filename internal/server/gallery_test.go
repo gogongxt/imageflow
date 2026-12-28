@@ -2,10 +2,12 @@ package server
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGallerySearch(t *testing.T) {
@@ -77,4 +79,48 @@ func TestGallerySearch(t *testing.T) {
 	if last["total"] != float64(61) || len(items) != 1 || items[0].(map[string]any)["id"] != float64(5) {
 		t.Fatalf("unstable pagination: %v", last)
 	}
+}
+
+func TestGalleryDates(t *testing.T) {
+	s, en := openTest(t)
+	h, err := s.Handler(Config{AdminURL: admin, PublicURL: public, ImagePath: "/i/"})
+	check(t, err)
+	c := client{t, h, map[string]*http.Cookie{}, ""}
+	c.api("images?dates=UTC", nil, 401)
+	c.api("login", credentials{User: "admin", Password: testPass, Code: en.Recovery[0]}, 200)
+	c.refresh(true)
+	c.api("images?dates=Unknown/Zone", nil, 400)
+
+	add := func(path string, when int64, deleted bool) {
+		t.Helper()
+		_, err := s.db.Exec(`INSERT INTO images(path,name,size,width,height,created,deleted,sha256,source) VALUES(?,?,1,1,1,?,?,?,'web')`, path, path, when, deleted, digest(path))
+		check(t, err)
+	}
+	// New York changes to daylight saving time on this 23-hour day.
+	start := time.Date(2024, 3, 10, 5, 0, 0, 0, time.UTC).Unix()
+	end := start + 23*3600
+	add("trip/before.png", start-1, false)
+	for i := range 60 {
+		add(fmt.Sprintf("trip/%02d.png", i), start, false)
+	}
+	add("trip/last.png", end-1, false)
+	add("trip/after.png", end, false)
+	add("other.png", end, false)
+	add("trash.png", end-1, true)
+
+	assertDates := func(result response, want map[string]any) {
+		t.Helper()
+		if dates, ok := result["dates"].(map[string]any); !ok || !maps.Equal(dates, want) {
+			t.Fatalf("dates: got %v, want %v", result["dates"], want)
+		}
+	}
+	const zone = "dates=America%2FNew_York"
+	result := c.api(fmt.Sprintf("images/search?%s&start=%d&end=%d&page=2&sort=oldest", zone, start, end), response{"query": "trip"}, 200)
+	assertDates(result, map[string]any{"2024-03-09": 1.0, "2024-03-10": 61.0, "2024-03-11": 1.0})
+	if result["total"] != 61.0 || len(result["items"].([]any)) != 1 {
+		t.Fatalf("expected the last item from the selected day: %v", result)
+	}
+	assertDates(c.api("images?dates=UTC", nil, 200), map[string]any{"2024-03-10": 61.0, "2024-03-11": 3.0})
+	assertDates(c.api("images?trash=1&"+zone, nil, 200), map[string]any{"2024-03-10": 1.0})
+	assertDates(c.api("images/search?"+zone, response{"query": "missing"}, 200), map[string]any{})
 }

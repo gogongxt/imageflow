@@ -16,7 +16,7 @@ Use Docker Compose v2 on Linux amd64 or arm64. Start in a new directory and keep
 
 ```sh
 mkdir imageflow && cd imageflow
-curl -fLO https://github.com/gogongxt/imageflow/releases/download/v0.2.0/compose.yaml
+curl -fLO https://github.com/gogongxt/imageflow/releases/download/v0.3.0/compose.yaml
 sudo install -d -m 700 -o 10001 -g 10001 data
 docker compose up -d --wait
 docker compose exec imageflow /imageflow setup-code
@@ -50,7 +50,13 @@ For temporary failures, **Try again** uses the format and quality you originally
 
 ## Find an image
 
-Search **Gallery** or **Trash** by the original filename, part of a stored path, or a direct link. Pasting a full URL looks up the exact path in your library, even if the hostname has changed. ImageFlow never fetches the URL. Open **Filters** to narrow the results to a month or sort by date or file size. Search terms stay out of the address bar, and each view keeps its own filters until you reload.
+![Gallery filtered to October, with a calendar and image counts by year and month](gallery.png)
+
+Search **Gallery** or **Trash** by the original filename, part of a stored path, or a direct link. Pasting a full URL looks up the exact path in your library, even if the hostname has changed. ImageFlow never fetches the URL.
+
+Choose a year or month in the sidebar, or select a highlighted day on the calendar. On a small screen, open **Dates** first. The arrows skip months without matches. Counts include all pages of the current search, using your browser’s time zone. Choose **All dates** to remove only the date filter.
+
+Open **Filters** to enter a month directly or sort by date or file size. Search terms stay out of the address bar, and each view keeps its own filters until you reload.
 
 Open a thumbnail and use the arrow keys to step through the current page. Moving an image to the trash stops the origin from serving it. Restoring it makes the same link work again. Neither action can recall copies saved by readers or third-party caches.
 

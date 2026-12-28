@@ -22,7 +22,7 @@ async function exercise(locale) {
   let expectedLanguage = text('zh-CN', 'en');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
-    const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'], locale });
+    const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'], locale, timezoneId: 'America/New_York' });
     page.setDefaultTimeout(4000);
     const issues = [];
     page.on('pageerror', e => issues.push(e.message));
@@ -92,10 +92,19 @@ async function exercise(locale) {
         case '/api/images': {
           let items = searchParams.get('trash') === '1' ? trash : images;
           if (body.query) items = items.filter(x => x.name.toLowerCase().includes(body.query.toLowerCase()));
+          let dates;
+          if (searchParams.has('dates')) {
+            dates = {};
+            const local = new Intl.DateTimeFormat('sv-SE', { timeZone: searchParams.get('dates') });
+            for (const { created } of items) {
+              const day = local.format(created * 1000);
+              dates[day] = (dates[day] || 0) + 1;
+            }
+          }
           if (searchParams.has('start')) items = items.filter(x => x.created >= +searchParams.get('start') && x.created < +searchParams.get('end'));
           if (searchParams.get('sort') === 'oldest') items = [...items].reverse();
           const start = (Number(searchParams.get('page')) - 1) * 60;
-          return json({ items: items.slice(start, start + 60), total: items.length });
+          return json({ items: items.slice(start, start + 60), total: items.length, dates });
         }
         case '/api/trash': trash.push(remove(images, body.id)); return json();
         case '/api/restore': images.unshift(remove(trash, body.id)); return json();
@@ -244,14 +253,28 @@ async function exercise(locale) {
     await page.waitForSelector('.tile');
     assert.equal(await page.locator('.day').count(), 4);
     assert.equal(await page.locator('test').count(), 0);
+    const waitForGallery = () => page.waitForSelector('#groups[aria-busy=false]');
+    assert.equal(await page.textContent('#all-dates .date-count'), '4');
+    assert.equal(await page.locator('.calendar-day').count(), 4);
     await page.fill('#search', '2.PNG');
     await page.waitForFunction(() => document.querySelectorAll('.tile').length === 1);
     assert.equal(await page.locator('.day').count(), 0);
     assert.equal(await page.locator('.tile').textContent(), '<test>2.png');
     assert.ok(!page.url().includes('2.PNG'));
+    assert.equal(await page.textContent('#all-dates .date-count'), '1');
+    await click('.calendar-day');
+    await waitForGallery();
+    const selected = await page.getAttribute('.calendar-day[aria-pressed=true]', 'data-period');
     await click('[href="#trash"]');
+    await waitForGallery();
     assert.equal(await page.inputValue('#search'), '');
+    assert.equal(await page.isVisible('#clear-date'), false);
+    assert.equal(await page.isVisible('#date-panel'), false);
     await click('[href="#gallery"]');
+    await waitForGallery();
+    assert.equal(await page.getAttribute('.calendar-day[aria-pressed=true]', 'data-period'), selected);
+    await click('#clear-date');
+    await waitForGallery();
     assert.equal(await page.inputValue('#search'), '2.PNG');
     await page.fill('#search', 'not here');
     await page.getByText(text('没有找到匹配的图片', 'No matching images')).waitFor();
@@ -269,7 +292,27 @@ async function exercise(locale) {
     assert.equal(await page.locator('.tile small').first().textContent(), '120 B');
     await page.setViewportSize({ width: 320, height: 740 });
     await screenshot('mobile-gallery');
+    await click('#date-open');
+    await screenshot('mobile-dates');
+    await click('#date-sheet .calendar-day');
+    await waitForGallery();
+    assert.equal(await page.isVisible('#date-sheet'), false);
+    assert.equal(await page.inputValue('#sort'), 'largest');
+    assert.equal(await page.locator('.tile small').count(), 1);
+    await click('.tile');
+    const preview = page.locator('#preview');
+    assert.equal(await preview.locator('.actions button').count(), 3);
+    for (const [width, height] of [[320, 568], [390, 844], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      assert.ok(await preview.locator('#caption').evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth),
+        `Filename clipped at ${width}px`);
+      assert.ok(await preview.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
+        `Preview requires scrolling at ${width}px`);
+      await screenshot(`mobile-preview-${width}`);
+    }
+    await click('#preview .close');
     await page.setViewportSize({ width: 1280, height: 820 });
+    await page.waitForSelector('#library-layout .calendar-day[aria-pressed=true]');
     await click('#reset-filters');
     await page.waitForSelector('.day');
     assert.equal(await page.inputValue('#sort'), 'newest');
@@ -312,11 +355,41 @@ async function exercise(locale) {
     await click('#submit');
     await page.locator('#groups .placeholder').filter({ hasText: text('回收站是空的', 'Trash is empty') }).waitFor();
     assert.equal(trash.length, 0);
-    while (images.length < 61) images.push({ ...images[0], id: ++id });
+    const addImage = timestamp => images.unshift({ ...images[0], id: ++id, created: Date.parse(timestamp) / 1000 });
+    while (images.length < 58) addImage('2024-01-01T04:59:59Z');
+    addImage('2024-03-10T05:00:00Z');
+    addImage('2024-03-11T03:59:59Z');
+    addImage('2024-03-11T04:00:00Z');
     await click('[href="#gallery"]');
     await click('#pages button:last-child');
-    await page.waitForSelector('.tile');
+    await waitForGallery();
     assert.equal(await page.locator('.tile').count(), 1);
+    assert.equal(await page.textContent('#all-dates .date-count'), '61');
+    assert.equal(await page.textContent('[data-period="2023"] .date-count'), '58');
+    await click('[data-period="2024"]');
+    await waitForGallery();
+    assert.ok(page.url().endsWith('#gallery'));
+    assert.equal(await page.locator('.tile').count(), 3);
+    await click('[data-period="2024-03-10"]');
+    await waitForGallery();
+    assert.equal(await page.locator('.tile').count(), 2);
+    await click('#earlier');
+    await waitForGallery();
+    assert.equal(await page.inputValue('#month'), '2023-12');
+    assert.equal(await page.locator('.calendar-day').count(), 1);
+    await click('[aria-controls="months-2023"]');
+    assert.equal(await page.isVisible('#months-2023'), false);
+    await click('[aria-controls="months-2023"]');
+    await click('#months-2023 [data-period="2023-11"]');
+    await waitForGallery();
+    assert.equal(await page.inputValue('#month'), '2023-11');
+    await click('#all-dates');
+    await waitForGallery();
+    assert.equal(await page.locator('.tile').count(), 60);
+    images.pop();
+    await click('[data-period="2023"]');
+    await page.waitForFunction(() => document.querySelector('#all-dates .date-count').textContent === '60');
+    assert.equal(await page.locator('.tile').count(), 57);
     await click('#logout'); await click('#submit');
     await page.waitForSelector('#login');
     await screenshot('login');

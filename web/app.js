@@ -106,6 +106,13 @@ const messages = {
     // Gallery and trash
     search: ["搜索文件名、路径或链接", "Search name, path or link"],
     filters: ["筛选", "Filters"],
+    dates: ["日期总览", "Dates"],
+    allDates: ["全部日期", "All dates"],
+    clearDate: ["清除日期筛选", "Clear date filter"],
+    earlierMonth: ["上一个有图片的月份", "Previous month with images"],
+    laterMonth: ["下一个有图片的月份", "Next month with images"],
+    toggleYear: ["展开或收起 {0} 的月份", "Toggle months for {0}"],
+    done: ["完成", "Done"],
     month: ["月份", "Month"],
     sort: ["排序", "Sort by"],
     newest: ["最新优先", "Newest first"],
@@ -118,6 +125,7 @@ const messages = {
     count: ["共 {0} 张图片", "{0} images"],
     single: ["共 1 张图片", "1 image"],
     emptyMonth: ["该月份没有图片", "No images this month"],
+    emptyPeriod: ["所选日期没有图片", "No images for these dates"],
     emptyTrash: ["回收站是空的", "Trash is empty"],
     emptyGallery: ["图库里还没有图片", "Your gallery is empty"],
     prev: ["上一页", "Previous"],
@@ -684,6 +692,9 @@ function navigate() {
         modal.close();
     cancelListing();
     const [path, page] = location.hash.slice(1).split('/');
+    dateSheet.close();
+    if (path !== view || !page)
+        overview = undefined;
     view = ['gallery', 'trash', 'security'].includes(path) ? path : 'home';
     const library = view === 'gallery' || view === 'trash';
     $('#home').hidden = view !== 'home';
@@ -818,6 +829,8 @@ function pump() {
         active++;
         pending.shift()().finally(() => { active--; pump(); });
     }
+    if (!active && view === 'gallery')
+        refreshLibrary();
 }
 class RetryableUploadError extends Error {
 }
@@ -934,15 +947,161 @@ const sort = $('#sort');
 const filters = $('#filters');
 const groups = $('#groups');
 const pages = $('#pages');
-const defaultFilters = { query: '', month: '', sort: 'newest', open: false };
+const defaultFilters = { query: '', period: '', sort: 'newest', open: false };
 const galleryFilters = { ...defaultFilters };
 const trashFilters = { ...defaultFilters };
 const currentFilters = () => view === 'trash' ? trashFilters : galleryFilters;
 let currentPage = 1;
+const datePanel = $('#date-panel');
+const dateSheet = $('#date-sheet');
+const dateOpen = $('#date-open');
+const clearDate = $('#clear-date');
+const calendarMonth = $('#calendar-month');
+const calendarDays = $('#calendar-days');
+const years = $('#years');
+const narrowLibrary = matchMedia('(max-width: 880px)');
+let overview;
+dateOpen.onclick = () => {
+    dateSheet.append(datePanel);
+    dateSheet.showModal();
+    dateSheet.scrollTop = 0;
+};
+dateSheet.onclose = () => $('#library-layout').prepend(datePanel);
+narrowLibrary.onchange = () => dateSheet.close();
+// Construct both local midnights independently: a day need not be 24 hours long.
+function periodStart(key, next = false) {
+    const parts = key.split('-').map(Number);
+    if (next)
+        parts[parts.length - 1]++;
+    const [year, month = 1, day = 1] = parts;
+    const start = new Date(0);
+    start.setFullYear(year, month - 1, day);
+    start.setHours(0, 0, 0, 0);
+    return start;
+}
+function localDay(seconds) {
+    const d = new Date(seconds * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${String(d.getFullYear()).padStart(4, '0')}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function periodLabel(key) {
+    return periodStart(key).toLocaleDateString(locale, {
+        year: 'numeric', month: key.length >= 7 ? 'long' : undefined, day: key.length === 10 ? 'numeric' : undefined,
+    });
+}
+function selectPeriod(key) {
+    currentFilters().period = key;
+    month.value = key.length >= 7 ? key.slice(0, 7) : '';
+    if (!key || key.length === 10)
+        dateSheet.close();
+    if (key.length === 4)
+        setYearOpen(key, true);
+    if (key.length === 7)
+        dateSheet.scrollTop = datePanel.scrollTop = 0;
+    if (!dateSheet.open)
+        window.scrollTo(0, 0);
+    filterImages();
+}
+$('#all-dates').onclick = clearDate.onclick = () => selectPeriod('');
+function imageCount(count) {
+    return count === 1 ? t('single') : t('count', count);
+}
+function dateButton(key, label, count) {
+    const day = key.length === 10;
+    const btn = button('', () => selectPeriod(key), '', day ? 'calendar-day' : 'date-row');
+    btn.dataset.period = key;
+    btn.textContent = label;
+    if (!day)
+        btn.append(el('span', 'date-count', String(count)));
+    btn.ariaLabel = btn.title = `${periodLabel(key)} · ${imageCount(count)}`;
+    return btn;
+}
+function setYearOpen(year, open) {
+    const group = document.getElementById(`months-${year}`);
+    if (!group)
+        return;
+    group.hidden = !open;
+    $(`[aria-controls="${group.id}"]`, years).ariaExpanded = String(open);
+}
+function buildOverview(query, dates) {
+    const counts = new Map();
+    for (const [day, n] of Object.entries(dates)) {
+        for (const key of ['', day.slice(0, 4), day.slice(0, 7), day])
+            counts.set(key, (counts.get(key) ?? 0) + n);
+    }
+    const months = [...counts.keys()].filter(key => key.length === 7).sort().reverse();
+    overview = { query, counts, months };
+    $('#all-dates .date-count').textContent = String(counts.get('') ?? 0);
+    years.replaceChildren();
+    delete calendarMonth.dataset.period;
+    let list;
+    for (const key of months) {
+        const year = key.slice(0, 4);
+        if (!list || list.id !== `months-${year}`) {
+            const row = el('div', 'year-row');
+            const group = el('div', 'months');
+            group.id = `months-${year}`;
+            group.hidden = true;
+            const toggle = button('', () => setYearOpen(year, !!group.hidden), 'next', 'square');
+            toggle.ariaLabel = t('toggleYear', periodLabel(year));
+            toggle.ariaExpanded = 'false';
+            toggle.setAttribute('aria-controls', group.id);
+            row.append(dateButton(year, periodLabel(year), counts.get(year)), toggle);
+            years.append(row, group);
+            list = group;
+        }
+        const label = periodStart(key).toLocaleDateString(locale, { month: locale === 'zh-CN' ? 'numeric' : 'long' });
+        list.append(dateButton(key, label, counts.get(key)));
+    }
+}
+function showMonth(key, months, counts) {
+    calendarMonth.dataset.period = key;
+    calendarMonth.textContent = periodLabel(key);
+    calendarMonth.onclick = () => selectPeriod(key);
+    const earlier = months.find(m => m < key);
+    const later = months.filter(m => m > key).at(-1);
+    for (const [selector, target] of [['#earlier', earlier], ['#later', later]]) {
+        const control = $(selector);
+        control.disabled = !target;
+        control.onclick = target ? () => selectPeriod(target) : null;
+    }
+    setYearOpen(key.slice(0, 4), true);
+    calendarDays.replaceChildren();
+    const chinese = locale === 'zh-CN';
+    for (const text of chinese ? '一二三四五六日' : 'SMTWTFS')
+        calendarDays.append(el('span', 'weekday', text));
+    const offset = (periodStart(key).getDay() + (chinese ? 6 : 0)) % 7;
+    for (let i = 0; i < offset; i++)
+        calendarDays.append(el('span'));
+    const last = new Date(periodStart(key, true).getTime() - 1).getDate();
+    for (let n = 1; n <= last; n++) {
+        const day = `${key}-${String(n).padStart(2, '0')}`;
+        const count = counts.get(day);
+        calendarDays.append(count ? dateButton(day, String(n), count) : el('span', '', String(n)));
+    }
+}
+function syncDates() {
+    const { period } = currentFilters();
+    clearDate.hidden = !period;
+    if (period) {
+        $('span', clearDate).textContent = periodLabel(period);
+        clearDate.ariaLabel = clearDate.title = `${t('clearDate')} · ${periodLabel(period)}`;
+    }
+    dateOpen.hidden = datePanel.hidden = !overview?.months.length;
+    if (!overview?.months.length)
+        return;
+    const { months, counts } = overview;
+    const key = period.length >= 7 ? period.slice(0, 7) : months.find(m => m.startsWith(period)) ?? months[0];
+    if (calendarMonth.dataset.period !== key)
+        showMonth(key, months, counts);
+    for (const btn of datePanel.querySelectorAll('[data-period]')) {
+        btn.ariaPressed = String(btn.dataset.period === period);
+    }
+}
 function restoreFilters() {
     const state = currentFilters();
     search.value = state.query;
-    month.value = state.month;
+    month.value = state.period.length >= 7 ? state.period.slice(0, 7) : '';
     sort.value = state.sort;
     filters.setAttribute('aria-expanded', String(state.open));
     $('#filter-options').hidden = !state.open;
@@ -958,7 +1117,6 @@ function filterImages(debounce = false) {
     cancelListing();
     const state = currentFilters();
     state.query = search.value;
-    state.month = month.value;
     state.sort = sort.value;
     currentPage = 1;
     if (location.hash !== `#${view}`)
@@ -980,21 +1138,24 @@ search.onkeydown = event => {
 };
 month.onchange = () => {
     if (month.reportValidity())
-        filterImages();
+        selectPeriod(month.value);
     else
-        month.value = currentFilters().month;
+        restoreFilters();
 };
 sort.onchange = () => filterImages();
 function resetFilters() {
-    month.value = '';
     sort.value = 'newest';
-    filterImages();
+    selectPeriod('');
 }
 $('#reset-filters').onclick = resetFilters;
 function clearSearch() {
     search.value = '';
     filterImages();
     search.focus();
+}
+function refreshLibrary() {
+    overview = undefined;
+    void loadImages(currentPage);
 }
 // Group each page in local time; a mutation can remove the last page.
 async function loadImages(page, keepResults = false) {
@@ -1005,7 +1166,9 @@ async function loadImages(page, keepResults = false) {
     currentPage = page;
     const query = search.value.trim();
     const bySize = sort.value === 'largest' || sort.value === 'smallest';
-    const filtered = !!month.value || sort.value !== 'newest';
+    const { period } = currentFilters();
+    const filtered = !!period || sort.value !== 'newest';
+    syncDates();
     filters.classList.toggle('active', filtered);
     $('#reset-filters').hidden = !filtered;
     $('#library h1').textContent = trash ? t('trash') : t('gallery');
@@ -1018,31 +1181,41 @@ async function loadImages(page, keepResults = false) {
         groups.replaceChildren(el('div', 'placeholder', t('loading')));
     try {
         const params = new URLSearchParams({ trash: trash ? '1' : '0', page: String(page), sort: sort.value });
-        if (month.value) {
-            const start = new Date(`${month.value}-01T00:00:00`);
-            const end = new Date(start);
-            end.setMonth(start.getMonth() + 1);
-            params.set('start', String(start.getTime() / 1000));
-            params.set('end', String(end.getTime() / 1000));
+        if (period) {
+            params.set('start', String(periodStart(period).getTime() / 1000));
+            params.set('end', String(periodStart(period, true).getTime() / 1000));
         }
+        if (overview?.query !== query)
+            params.set('dates', Intl.DateTimeFormat().resolvedOptions().timeZone);
         const route = query ? 'images/search' : 'images';
         const result = await api(`${route}?${params}`, query ? { query } : undefined, signal);
         if (signal.aborted)
             return;
+        if (result.dates) {
+            buildOverview(query, result.dates);
+            syncDates();
+        }
+        else if (overview && (overview.counts.get(period) ?? 0) !== result.total) {
+            // Another tab may have changed the library since the last overview.
+            return refreshLibrary();
+        }
         const last = Math.max(1, Math.ceil(result.total / 60));
         if (page > last) {
             history.replaceState(null, '', `#${view}/${last}`);
             return void loadImages(last);
         }
-        $('#total').textContent = result.total === 1 ? t('single') : t('count', result.total);
+        $('#total').textContent = imageCount(result.total);
         groups.replaceChildren();
         groups.classList.toggle('captions', !!query || bySize);
         if (!result.total) {
-            const empty = el('div', 'placeholder', t(query ? 'noMatches' : month.value ? 'emptyMonth' : trash ? 'emptyTrash' : 'emptyGallery'));
-            empty.prepend(icon(trash ? 'bin' : 'photos'));
-            if (query)
+            const dateEmpty = period.length === 7 ? 'emptyMonth' : 'emptyPeriod';
+            const empty = el('div', 'placeholder', t(query ? 'noMatches' : period ? dateEmpty : trash ? 'emptyTrash' : 'emptyGallery'));
+            empty.prepend(icon(period ? 'calendar' : trash ? 'bin' : 'photos'));
+            if (period && overview?.months.length)
+                empty.append(button('clearDate', () => selectPeriod('')));
+            else if (query)
                 empty.append(button('clearSearch', clearSearch));
-            else if (month.value)
+            else if (period)
                 empty.append(button('resetFilters', resetFilters));
             else if (!trash)
                 empty.append(button('uploadImages', () => go('#home'), 'upload', 'primary'));
@@ -1051,12 +1224,17 @@ async function loadImages(page, keepResults = false) {
         }
         let grid, lastDay;
         result.items.forEach((image, index) => {
-            const day = query || bySize ? '' : date(image.created);
+            const day = query || bySize || period.length === 10 ? '' : localDay(image.created);
             if (lastDay !== day) {
                 lastDay = day;
                 grid = el('div', 'grid');
-                if (day)
-                    groups.append(el('h3', 'day', day));
+                if (day) {
+                    const heading = el('h2', 'day', date(image.created));
+                    const count = overview?.counts.get(day);
+                    if (count && count > 1)
+                        heading.append(el('span', '', ` ${imageCount(count)}`));
+                    grid.append(heading);
+                }
                 groups.append(grid);
             }
             const tile = button('', () => openPreview(result.items, index, trash), '', 'tile');
@@ -1141,7 +1319,7 @@ function changeImage(image, command) {
                 updateQueue();
             }
             if (view === 'gallery' || view === 'trash')
-                loadImages(currentPage);
+                refreshLibrary();
             toast(t({ trash: 'trashed', restore: 'restored', purge: 'purged' }[command]));
         },
     });
@@ -1255,6 +1433,10 @@ function deviceRow(device) {
     const current = device.current && device.kind === 'session';
     const title = `${kind}${device.current ? t('current') : ''}`;
     const row = el('div', 'row');
+    const mobile = /iPhone|iPad|Android/.test(device.agent);
+    const glyph = el('span', 'row-icon');
+    glyph.ariaHidden = 'true';
+    glyph.append(icon(mobile ? 'phone' : 'laptop'));
     const info = el('div', 'details');
     info.append(el('strong', '', title));
     const browser = browserName(device.agent);
@@ -1266,7 +1448,7 @@ function deviceRow(device) {
         disclosure.append(el('summary', '', detail), el('small', '', device.agent));
         info.append(disclosure);
     }
-    row.append(info, button('revoke', () => ask({
+    row.append(glyph, info, button('revoke', () => ask({
         title: t(device.kind === 'device' ? 'revokeDevice' : 'revokeSession'),
         message: current ? t('endCurrent') : device.agent, action: t('revoke'), danger: true,
         run: async () => {
@@ -1300,7 +1482,7 @@ language.onclick = () => {
     const title = session.authenticated ? $('nav [aria-current]').textContent : t(session.setupRequired ? 'setup' : 'signIn');
     document.title = title + ' · ImageFlow';
     if (view === 'gallery' || view === 'trash')
-        loadImages(currentPage);
+        refreshLibrary();
     if (view === 'security')
         loadDevices();
 };

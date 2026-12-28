@@ -116,6 +116,12 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     assert.equal((await fetch(base+'/api/preview/'+item.id)).status,401);
     await page.click('[href="#gallery"]');
     await page.waitForFunction(()=>document.querySelector('.tile img')?.naturalWidth>0);
+    assert.equal(await page.textContent('#all-dates .date-count'), '1');
+    await page.click('.calendar-day');
+    await page.waitForSelector('#groups[aria-busy=false] .tile');
+    await page.waitForSelector('#clear-date');
+    await page.click('#all-dates');
+    await page.waitForSelector('#groups[aria-busy=false] .tile');
     for (const query of ['Sample.PNG', item.url]) {
       const search = page.waitForResponse(r=>r.url().includes('/api/images/search?'));
       await page.fill('#search',query);
@@ -129,14 +135,22 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     assert.equal(await page.getAttribute('#preview img','src'),'/api/preview/'+item.id);
     await page.click('#preview .danger');
     await page.click('#submit');
-    await page.waitForSelector('#groups .placeholder');
+    await page.waitForSelector('#groups[aria-busy=false] .placeholder');
+    assert.equal(await page.isVisible('#date-panel'), false);
     assert.equal((await fetch(item.url)).status,404);
     await page.click('[href="#trash"]');
+    await page.waitForSelector('#groups[aria-busy=false] .tile');
+    assert.equal(await page.textContent('#all-dates .date-count'), '1');
     await page.click('.tile');
     await page.locator('#preview .actions button').first().click();
     await page.click('#submit');
-    await page.waitForSelector('#groups .placeholder');
+    await page.waitForSelector('#groups[aria-busy=false] .placeholder');
+    assert.equal(await page.isVisible('#date-panel'), false);
     assert.equal((await fetch(item.url)).status,200);
+    await page.click('[href="#gallery"]');
+    await page.waitForSelector('#groups[aria-busy=false] .tile');
+    assert.equal(await page.inputValue('#search'), item.url);
+    assert.equal(await page.textContent('#all-dates .date-count'), '1');
     await page.click('nav [href="#home"]');
     assert.equal(await page.isVisible('#uploads'),false);
     const names = ['first.png','海边[2].png'];
