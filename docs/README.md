@@ -10,6 +10,8 @@ ImageFlow hosts images for your blog, notes, or website. One account manages the
 
 ![Upload a batch or paste a screenshot](upload.png)
 
+This guide shows the development build. In the 0.3.0 release below, account controls are under **Security** instead of **Settings**, and saved format preferences and batch selection are not yet available.
+
 ## Start the server
 
 Use Docker Compose v2 on Linux amd64 or arm64. Start in a new directory and keep the data on a local disk. ImageFlow runs as an unprivileged user, so the data directory must be writable by UID 10001.
@@ -35,7 +37,7 @@ ssh -N -L 61022:127.0.0.1:61022 user@server
 ![Create the administrator account](setup.png)
 
 1. Paste the setup code. Choose a username and a strong, unique password.
-2. Scan the QR code with an authenticator, or skip this step and enable it later under [Security](account.md). We recommend two-factor authentication on public deployments.
+2. Scan the QR code with an authenticator, or skip this step and enable it later under **Settings** in [Account security](account.md). We recommend two-factor authentication on public deployments.
 3. If you enabled two-factor authentication, store the eight recovery codes offline. Each works only once.
 
 You're now signed in. Registration closes as soon as the account exists. Before sharing links, [configure HTTPS and a public image origin](operations.md). Otherwise the URLs you copy will point to your own loopback address.
@@ -44,13 +46,15 @@ You're now signed in. Registration closes as soon as the account exists. Before 
 
 Choose a format, then drag files onto the page or paste a screenshot. Copy the URL or Markdown from the completed upload. Test the URL in a signed-out browser. To publish a collection that already has links, [import the original directory](import.md) instead of uploading each file again.
 
+If you usually upload WebP, choose **WebP** under **Settings → Default upload format**. The choice applies immediately and is saved in this browser. Selecting a different format on **Upload** won't change your saved default. Use the translation icon in the header to switch between English and Simplified Chinese.
+
 Open a thumbnail to review the successful uploads using the arrow keys. When the queue finishes with at least two successful uploads, choose **Copy all** and then **Direct links** or **Markdown**. This copies one entry per line in the order shown, skipping failures. **Clear finished** removes finished rows from this tab, not images from the server.
 
 For temporary failures, **Try again** uses the format and quality you originally chose. If the connection dropped, check **Gallery** first: the server may already have saved the image.
 
 ## Find an image
 
-![Gallery filtered to October, with a calendar and image counts by year and month](gallery.png)
+![Gallery filtered to October, with two images selected and a calendar showing counts by year and month](gallery.png)
 
 Search **Gallery** or **Trash** by the original filename, part of a stored path, or a direct link. Pasting a full URL looks up the exact path in your library, even if the hostname has changed. ImageFlow never fetches the URL.
 
@@ -58,7 +62,15 @@ Choose a year or month in the sidebar, or select a highlighted day on the calend
 
 Open **Filters** to enter a month directly or sort by date or file size. Search terms stay out of the address bar, and each view keeps its own filters until you reload.
 
-Open a thumbnail and use the arrow keys to step through the current page. Moving an image to the trash stops the origin from serving it. Restoring it makes the same link work again. Neither action can recall copies saved by readers or third-party caches.
+Open a thumbnail and use the arrow keys to step through the current page. Press **Esc** or click the empty space around the image to close the preview.
+
+## Manage multiple images
+
+Choose **Select**, then click thumbnails or use **Select page**. Selection is limited to the current page (up to 60 images). Changing pages, filters, search terms or sort order clears it.
+
+In **Gallery**, choose **Move to trash** to stop serving the selected images. In **Trash**, choose **Restore** to make the same links work again, or **Delete permanently** to remove the files. Confirm the selection before proceeding. If some changes fail, the affected images still on the page stay selected.
+
+Permanent deletion cannot be undone. Removing an image from the server cannot recall copies saved by readers or third-party caches.
 
 ## Formats and limits
 

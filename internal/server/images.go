@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -70,6 +71,8 @@ func (a *app) searchTerm(query string) (term string, exact bool) {
 	}
 	return strings.TrimPrefix(term, a.ImagePath), exact
 }
+
+const galleryPageSize = 60
 
 func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -155,7 +158,7 @@ func (a *app) gallery(w http.ResponseWriter, r *http.Request) {
 		queryError(e)
 		return
 	}
-	rows, e := a.db.QueryContext(ctx, "SELECT id,path,name,size,width,height,created"+filtered+" ORDER BY "+order+" LIMIT 60 OFFSET ?", append(filteredArgs, (page-1)*60)...)
+	rows, e := a.db.QueryContext(ctx, "SELECT id,path,name,size,width,height,created"+filtered+" ORDER BY "+order+" LIMIT ? OFFSET ?", append(filteredArgs, galleryPageSize, (page-1)*galleryPageSize)...)
 	if e != nil {
 		queryError(e)
 		return
@@ -258,60 +261,97 @@ func (a *app) preview(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	serveFile(w, r, f, typ)
 }
+
+var errImageChanged = errors.New("image state changed")
+var errDestination = errors.New("destination unavailable")
+
 func (a *app) changeImage(w http.ResponseWriter, r *http.Request) {
-	var in struct{ ID int64 }
+	var in struct {
+		ID  *int64
+		IDs []int64
+	}
 	if !parse(w, r, &in) {
 		return
 	}
+	if in.ID != nil && in.IDs == nil {
+		err := a.changeOne(r.URL.Path, *in.ID)
+		switch err {
+		case nil:
+			success(w)
+		case sql.ErrNoRows:
+			fail(w, 404, "Image not found.", "图片不存在")
+		case errImageChanged:
+			fail(w, 409, "This image has changed. Refresh the gallery.", "图片状态已更改")
+		case errDestination:
+			fail(w, 409, "The destination already exists or is unavailable.", "目标路径已存在或不可用")
+		default:
+			internal(w, err)
+		}
+		return
+	}
+	if in.ID != nil || len(in.IDs) == 0 || len(in.IDs) > galleryPageSize {
+		fail(w, 400, "Select images from one page.", "请选择同一页的图片")
+		return
+	}
+	seen := make(map[int64]bool, len(in.IDs))
+	for _, id := range in.IDs {
+		if id <= 0 || seen[id] {
+			fail(w, 400, "Invalid image selection.", "选择的图片无效")
+			return
+		}
+		seen[id] = true
+	}
+	// Filesystem operations cannot be rolled back as a batch. Report each failure separately.
+	failed := []int64{}
+	for _, id := range in.IDs {
+		if r.Context().Err() != nil {
+			return
+		}
+		if err := a.changeOne(r.URL.Path, id); err != nil {
+			failed = append(failed, id)
+			if err != sql.ErrNoRows && err != errImageChanged && err != errDestination {
+				slog.Error("image change failed", "id", id, "error", err)
+			}
+		}
+	}
+	send(w, 200, response{"failed": failed})
+}
+
+func (a *app) changeOne(action string, id int64) error {
 	a.files.Lock()
 	defer a.files.Unlock()
 	var p string
 	var deleted bool
-	err := a.db.QueryRow("SELECT path,deleted FROM images WHERE id=?", in.ID).Scan(&p, &deleted)
-	if errors.Is(err, sql.ErrNoRows) {
-		fail(w, 404, "Image not found.", "图片不存在")
-		return
+	if err := a.db.QueryRow("SELECT path,deleted FROM images WHERE id=?", id).Scan(&p, &deleted); err != nil {
+		return err
 	}
-	if err != nil {
-		internal(w, err)
-		return
-	}
-	if (r.URL.Path == "/api/trash") == deleted {
-		fail(w, 409, "This image has changed. Refresh the gallery.", "图片状态已更改")
-		return
+	if (action == "/api/trash") == deleted {
+		return errImageChanged
 	}
 	from := original(p, deleted)
-	if r.URL.Path == "/api/purge" {
+	if action == "/api/purge" {
 		for _, file := range []string{from, thumbName(p)} {
-			if e := a.root.Remove(file); e != nil && !errors.Is(e, fs.ErrNotExist) {
-				internal(w, e)
-				return
+			if err := a.root.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
 			}
 		}
-		if _, e := a.db.Exec("DELETE FROM images WHERE id=?", in.ID); e != nil {
-			internal(w, e)
-			return
-		}
-	} else {
-		to := original(p, !deleted)
-		if e := a.root.MkdirAll(path.Dir(to), 0700); e != nil {
-			internal(w, e)
-			return
-		}
-		if _, e := a.root.Lstat(to); !errors.Is(e, fs.ErrNotExist) {
-			fail(w, 409, "The destination already exists or is unavailable.", "目标路径已存在或不可用")
-			return
-		}
-		if e := a.root.Rename(from, to); e != nil {
-			internal(w, e)
-			return
-		}
-		if _, e := a.db.Exec("UPDATE images SET deleted=? WHERE id=?", !deleted, in.ID); e != nil {
-			internal(w, errors.Join(e, a.root.Rename(to, from)))
-			return
-		}
+		_, err := a.db.Exec("DELETE FROM images WHERE id=?", id)
+		return err
 	}
-	success(w)
+	to := original(p, !deleted)
+	if err := a.root.MkdirAll(path.Dir(to), 0700); err != nil {
+		return err
+	}
+	if _, err := a.root.Lstat(to); !errors.Is(err, fs.ErrNotExist) {
+		return errDestination
+	}
+	if err := a.root.Rename(from, to); err != nil {
+		return err
+	}
+	if _, err := a.db.Exec("UPDATE images SET deleted=? WHERE id=?", !deleted, id); err != nil {
+		return errors.Join(err, a.root.Rename(to, from))
+	}
+	return nil
 }
 
 func (a *app) upload(w http.ResponseWriter, r *http.Request) {

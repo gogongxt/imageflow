@@ -20,7 +20,7 @@ async function exercise(locale) {
   const english = locale === 'en-US';
   const text = (zh, en) => english ? en : zh;
   let expectedLanguage = text('zh-CN', 'en');
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, ignoreDefaultArgs: ['--hide-scrollbars'] });
   try {
     const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'], locale, timezoneId: 'America/New_York' });
     page.setDefaultTimeout(4000);
@@ -34,6 +34,15 @@ async function exercise(locale) {
       { id: 2, kind: 'device', agent: 'Phone', current: false, expires: 2000000000 },
     ];
     const images = [], trash = [];
+    const link = id => `https://images.test/i/${id}.png`;
+    const addImage = timestamp => {
+      id++;
+      const created = timestamp ? Date.parse(timestamp) / 1000 : 1700000000 + id * 86400;
+      const item = { id, url: link(id), thumb: `/t/${id}.png`, name: `<test>${id}.png`, size: 120, width: 1, height: 1, created };
+      images.unshift(item);
+      return item;
+    };
+    let blockedImage;
     const busyResponse = Promise.withResolvers();
     const remove = (items, id) => items.splice(items.findIndex(item => item.id === id), 1)[0];
     await page.route('**/*', async route => {
@@ -83,10 +92,7 @@ async function exercise(locale) {
             await busyResponse.promise;
             return json({ error: 'Upload queue busy' }, 429);
           }
-          id++;
-          const item = { id, url: `https://images.test/i/${id}.png`, thumb: `/t/${id}.png`, name: `<test>${id}.png`, size: 120, width: 1, height: 1, created: 1700000000 + id * 86400 };
-          images.unshift(item);
-          return json(item);
+          return json(addImage());
         }
         case '/api/images/search':
         case '/api/images': {
@@ -106,9 +112,22 @@ async function exercise(locale) {
           const start = (Number(searchParams.get('page')) - 1) * 60;
           return json({ items: items.slice(start, start + 60), total: items.length, dates });
         }
-        case '/api/trash': trash.push(remove(images, body.id)); return json();
-        case '/api/restore': images.unshift(remove(trash, body.id)); return json();
-        case '/api/purge': remove(trash, body.id); return json();
+        case '/api/trash':
+        case '/api/restore':
+        case '/api/purge': {
+          const failed = [];
+          const from = url === '/api/trash' ? images : trash;
+          for (const id of body.ids ?? [body.id]) {
+            if (id === blockedImage || !from.some(item => item.id === id)) {
+              failed.push(id);
+              continue;
+            }
+            const item = remove(from, id);
+            if (url === '/api/trash') trash.push(item);
+            if (url === '/api/restore') images.unshift(item);
+          }
+          return json({ failed });
+        }
         case '/api/devices': return json({ items: devices, recoveryRemaining: totp ? 6 : 0 });
         case '/api/revoke': remove(devices, body.id); return json();
         case '/api/revoke-all':
@@ -121,6 +140,14 @@ async function exercise(locale) {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow: ' + name);
     };
     const click = selector => page.locator(selector).first().click();
+    const changeLanguage = async () => {
+      await click('#language');
+      assert.equal(await page.getAttribute('#languages [aria-pressed=true]', 'lang'), expectedLanguage);
+      expectedLanguage = expectedLanguage === 'en' ? 'zh-CN' : 'en';
+      await click(`#languages [lang="${expectedLanguage}"]`);
+      assert.equal(await page.isVisible('#languages .menu-options'), false);
+      assert.equal(await page.getAttribute('html', 'lang'), expectedLanguage);
+    };
     const fill = (form, key, text) => page.fill(`${form} [name=${key}]`, text);
     const login = async () => {
       await fill('#login', 'user', user);
@@ -151,14 +178,21 @@ async function exercise(locale) {
     await page.waitForSelector('#setup');
     assert.equal(await page.getAttribute('html', 'lang'), expectedLanguage);
     assert.equal(await page.textContent('#credentials h2'), text('开始使用 ImageFlow', 'Set up ImageFlow'));
-    expectedLanguage = text('en', 'zh-CN');
     await click('#language');
+    assert.deepEqual(await page.locator('#languages button').allTextContents(), ['简体中文', 'English']);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.getAttribute('#languages :focus', 'lang'), 'zh-CN');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#languages .menu-options'), false);
+    await click('#language');
+    await page.mouse.click(2, 2);
+    assert.equal(await page.isVisible('#languages .menu-options'), false);
+    await changeLanguage();
     await page.reload();
     await page.waitForSelector('#setup');
     assert.equal(await page.getAttribute('html', 'lang'), expectedLanguage);
     assert.equal(await page.textContent('#setup-next'), text('Next', '下一步'));
-    expectedLanguage = text('zh-CN', 'en');
-    await click('#language');
+    await changeLanguage();
     await onboard();
     await click('#setup-enable');
     assert.equal(await page.textContent('#setup .secret'), enrollment.secret);
@@ -177,7 +211,22 @@ async function exercise(locale) {
     await click('#recovery-done');
     await page.waitForSelector('#choose');
     await screenshot('home');
-    await click('[value=webp]');
+    await page.evaluate(() => localStorage.setItem('defaultFormat', 'not-a-format'));
+    await page.goto('https://admin.test/#security');
+    await page.reload();
+    await page.waitForSelector('#devices .row');
+    assert.ok(page.url().endsWith('#settings'));
+    assert.equal(await page.inputValue('#default-format'), 'original');
+    await page.selectOption('#default-format', 'webp');
+    await click('nav [href="#home"]');
+    assert.equal(await page.inputValue('[name=format]:checked'), 'webp');
+    assert.equal(await page.isVisible('#privacy'), false);
+    await click('#home [value=png]');
+    assert.equal(await page.isVisible('#quality-line'), false);
+    await page.reload();
+    await page.waitForSelector('#choose');
+    assert.equal(await page.inputValue('[name=format]:checked'), 'webp');
+    assert.equal(await page.isVisible('#quality-line'), true);
     await page.fill('#quality', '72');
     await page.setInputFiles('#files', ['a.png', 'b.png'].map(name => ({ name, mimeType: 'image/png', buffer: png })));
     await page.waitForSelector('#batch-copy summary');
@@ -187,7 +236,6 @@ async function exercise(locale) {
     await screenshot('uploads');
     const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
     const displayed = () => page.locator('#queue .thumb img').evaluateAll(thumbs => thumbs.map(img => Number(img.src.match(/(\d+)\.png$/)[1])));
-    const link = id => `https://images.test/i/${id}.png`;
     const markdown = id => `![\\<test\\>${id}.png](<${link(id)}>)`;
     const first = (await displayed())[0];
     await click('#queue .actions button');
@@ -244,10 +292,10 @@ async function exercise(locale) {
     assert.deepEqual(await fallback.evaluate(f => [f.readOnly, f.selectionStart, f.selectionEnd]), [true, 0, lines.length]);
     await click('#prompt .close');
     await page.evaluate(() => { delete navigator.clipboard; });
-    await click('#language');
+    await changeLanguage();
     assert.equal(await page.textContent('#queue .actions button:first-child'), text('Copy link', '复制链接'));
     assert.match(await page.textContent('#queue .row:has(.thumb) small'), text(/Uploaded/, /上传完成/));
-    await click('#language');
+    await changeLanguage();
     assert.equal(await page.textContent('#queue .actions button:first-child'), text('复制链接', 'Copy link'));
     await click('[href="#gallery"]');
     await page.waitForSelector('.tile');
@@ -320,6 +368,19 @@ async function exercise(locale) {
     await click('#filters');
     await screenshot('gallery');
     await click('.tile');
+    await page.locator('#preview img').evaluate(img => img.decode());
+    await click('#preview img');
+    assert.ok(await preview.isVisible());
+    await click('#caption');
+    await click('#next-image');
+    assert.ok(await preview.isVisible());
+    await page.mouse.click(4, 4);
+    assert.ok(!await preview.isVisible());
+    await click('.tile');
+    await page.locator('#preview img').evaluate(img => img.decode());
+    await page.locator('#preview img').click({ position: { x: 60, y: 80 } });
+    assert.ok(!await preview.isVisible());
+    await click('.tile');
     assert.match(await page.getAttribute('#preview img', 'src'), /^\/api\/preview\/\d+$/);
     await page.keyboard.press('ArrowRight');
     await click('#preview .danger');
@@ -355,14 +416,19 @@ async function exercise(locale) {
     await click('#submit');
     await page.locator('#groups .placeholder').filter({ hasText: text('回收站是空的', 'Trash is empty') }).waitFor();
     assert.equal(trash.length, 0);
-    const addImage = timestamp => images.unshift({ ...images[0], id: ++id, created: Date.parse(timestamp) / 1000 });
     while (images.length < 58) addImage('2024-01-01T04:59:59Z');
     addImage('2024-03-10T05:00:00Z');
     addImage('2024-03-11T03:59:59Z');
     addImage('2024-03-11T04:00:00Z');
     await click('[href="#gallery"]');
+    await page.waitForSelector('#pages button:last-child');
+    await click('#select-images');
+    assert.ok(await page.isDisabled('#bulk-trash'));
+    await click('#select-page');
+    assert.equal(await page.locator('.tile[aria-pressed=true]').count(), 60);
     await click('#pages button:last-child');
     await waitForGallery();
+    assert.equal(await page.isVisible('#selection'), false);
     assert.equal(await page.locator('.tile').count(), 1);
     assert.equal(await page.textContent('#all-dates .date-count'), '61');
     assert.equal(await page.textContent('[data-period="2023"] .date-count'), '58');
@@ -373,8 +439,25 @@ async function exercise(locale) {
     await click('[data-period="2024-03-10"]');
     await waitForGallery();
     assert.equal(await page.locator('.tile').count(), 2);
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    const galleryWidth = () => page.locator('#groups').evaluate(el => el.clientWidth);
+    const shortWidth = await galleryWidth();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
+    await click('#select-images');
+    await click('.tile');
     await click('#earlier');
     await waitForGallery();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight));
+    assert.equal(await galleryWidth(), shortWidth);
+    assert.equal(await page.isVisible('#selection'), false);
+    await page.setViewportSize({ width: 320, height: 640 });
+    assert.ok(await page.evaluate(() => {
+      const total = document.querySelector('#total');
+      const select = document.querySelector('#select-images');
+      return total.scrollWidth <= total.clientWidth && select.offsetTop < total.offsetTop + total.offsetHeight;
+    }));
+    assert.ok(await page.locator('.tile').evaluateAll(([a, b]) => a.offsetTop === b.offsetTop && Math.abs(a.offsetWidth - b.offsetWidth) <= 1));
+    await page.setViewportSize({ width: 1440, height: 1024 });
     assert.equal(await page.inputValue('#month'), '2023-12');
     assert.equal(await page.locator('.calendar-day').count(), 1);
     await click('[aria-controls="months-2023"]');
@@ -390,6 +473,29 @@ async function exercise(locale) {
     await click('[data-period="2023"]');
     await page.waitForFunction(() => document.querySelector('#all-dates .date-count').textContent === '60');
     assert.equal(await page.locator('.tile').count(), 57);
+    await click('#select-images');
+    await click('.tile');
+    await page.locator('.tile').nth(1).click();
+    assert.equal(await page.isVisible('#preview'), false);
+    assert.ok(await page.locator('#select-page').evaluate(el => el.indeterminate));
+    await changeLanguage();
+    await waitForGallery();
+    assert.equal(await page.locator('.tile[aria-pressed=true]').count(), 2);
+    await changeLanguage();
+    await waitForGallery();
+    blockedImage = images[3].id;
+    await click('#bulk-trash');
+    assert.match(await page.textContent('#question'), /2/);
+    await click('#submit');
+    await page.waitForSelector('#prompt', { state: 'hidden' });
+    await waitForGallery();
+    assert.equal(trash.length, 1);
+    assert.equal(await page.locator('.tile[aria-pressed=true]').count(), 1);
+    assert.equal(await page.getAttribute('.tile[aria-pressed=true] img', 'src'), `/t/${blockedImage}.png`);
+    assert.equal(await page.textContent('#all-dates .date-count'), '59');
+    await page.focus('.tile[aria-pressed=true]');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#selection'), false);
     await click('#logout'); await click('#submit');
     await page.waitForSelector('#login');
     await screenshot('login');
@@ -400,7 +506,7 @@ async function exercise(locale) {
     await page.setViewportSize({ width: 375, height: 810 });
     await click('nav [href="#home"]');
     await screenshot('mobile');
-    await click('[href="#security"]');
+    await click('[href="#settings"]');
     await page.waitForSelector('#devices .row');
     await screenshot('security');
     await click('#devices .row:last-child button');
@@ -425,7 +531,7 @@ async function exercise(locale) {
     await page.waitForSelector('#login');
     await screenshot('mobile-login');
     await login();
-    await click('[href="#security"]');
+    await click('[href="#settings"]');
     await click('#toggle-totp');
     await fill('#fields', 'password', password);
     await click('#submit');

@@ -12,7 +12,7 @@ ImageFlow has one administrator. If you haven't created the account yet, start w
 
 ## Enroll an authenticator
 
-Choose two-factor authentication during setup, or open **Security** after signing in. To enable it later, first confirm your password. Scan the QR code or manually enter the secret in your authenticator app (TOTP, SHA-1, six digits, 30 seconds). Enter a current code to finish. ImageFlow generates the QR code locally and discards incomplete enrollment after ten minutes.
+Choose two-factor authentication during setup, or open **Settings** and find **Account security** after signing in. In version 0.3.0, use the **Security** tab instead. To enable it later, first confirm your password. Scan the QR code or manually enter the secret in your authenticator app (TOTP, SHA-1, six digits, 30 seconds). Enter a current code to finish. ImageFlow generates the QR code locally and discards incomplete enrollment after ten minutes.
 
 Save the eight single-use recovery codes offline, separately from your password. They are shown only once. Never upload a screenshot of the QR code, manual key, or recovery codes.
 
@@ -26,11 +26,11 @@ If your code is rejected, check the time on both the server and your phone. Wait
 
 ## Replace recovery codes
 
-**Security** shows how many codes are left, not the codes themselves. If you are running low or lose your copy, choose **Replace codes**. Confirm your password and an unused authenticator or recovery code. Save the new set of eight codes immediately. All previous codes stop working, other sessions and trusted devices are revoked, and your existing authenticator stays connected.
+The **Two-factor authentication** row shows how many codes are left, not the codes themselves. If you are running low or lose your copy, choose **Replace codes**. Confirm your password and an unused authenticator or recovery code. Save the new set of eight codes immediately. All previous codes stop working, other sessions and trusted devices are revoked, and your existing authenticator stays connected.
 
 ## Review devices
 
-A session lasts 12 hours. Trusting a browser lets it skip the second factor for 24 hours, but the password is still required. Signing out ends the current session, **not** the trust period, unless you select **Forget this browser**. Never trust a shared device. Under **Security**, revoke individual sessions and devices or sign out everywhere.
+A session lasts 12 hours. Trusting a browser lets it skip the second factor for 24 hours, but the password is still required. Signing out ends the current session, **not** the trust period, unless you select **Forget this browser**. Never trust a shared device. Use **Sessions & devices** to revoke individual sessions and devices or sign out everywhere.
 
 ## Recover access
 

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +79,58 @@ func TestGallerySearch(t *testing.T) {
 	items := last["items"].([]any)
 	if last["total"] != float64(61) || len(items) != 1 || items[0].(map[string]any)["id"] != float64(5) {
 		t.Fatalf("unstable pagination: %v", last)
+	}
+}
+
+func TestBatchImageChanges(t *testing.T) {
+	s, en := openTest(t)
+	h, err := s.Handler(Config{AdminURL: admin, PublicURL: public})
+	check(t, err)
+	c := client{t, h, map[string]*http.Cookie{}, ""}
+	selection := response{"ids": []int{1, 2}}
+	c.api("trash", selection, 401)
+	c.api("login", credentials{User: "admin", Password: testPass, Code: en.Recovery[0]}, 200)
+	c.api("purge", selection, 403)
+	c.refresh(true)
+	a, b, other := c.upload(200), c.upload(200), c.upload(200)
+	oversized := make([]int, galleryPageSize+1)
+	for i := range oversized {
+		oversized[i] = i + 1
+	}
+	for _, bad := range []response{
+		{"ids": []int{}}, {"ids": []int{1, 0}}, {"ids": []int{1, 1}}, {"id": 1, "ids": []int{2}},
+		{"ids": oversized},
+	} {
+		c.api("trash", bad, 400)
+	}
+	get := func(item response, status int) {
+		t.Helper()
+		c.request(httptest.NewRequest("GET", item["url"].(string), nil), status)
+	}
+	batch := func(action string, ids []int, want ...any) {
+		t.Helper()
+		result := c.api(action, response{"ids": ids}, 200)
+		if failed, ok := result["failed"].([]any); !ok || !slices.Equal(failed, want) {
+			t.Fatalf("%s: got %v, want failures %v", action, result, want)
+		}
+	}
+	get(a, 200)
+	get(b, 200)
+	batch("trash", []int{1, 2})
+	get(a, 404)
+	get(b, 404)
+	get(other, 200)
+	batch("restore", []int{1, 3, 2, 99}, 3.0, 99.0)
+	get(a, 200)
+	get(b, 200)
+	c.api("trash", response{"id": 1}, 200)
+	batch("trash", []int{1, 2}, 1.0)
+	batch("purge", []int{1, 3, 2}, 3.0)
+	get(other, 200)
+	c.api("restore", response{"id": 1}, 404)
+	c.api("restore", response{"id": 2}, 404)
+	if c.api("images?trash=1", nil, 200)["total"] != 0.0 {
+		t.Fatal("trash not empty after purge")
 	}
 }
 

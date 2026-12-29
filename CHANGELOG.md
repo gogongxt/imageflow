@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Select images on the current page to move them to Trash, restore them, or permanently delete them from Trash.
+- Keep the gallery width stable when switching dates. Click outside a preview or in the blank margins around the image to close it.
+- Choose a default upload format for this browser in **Settings**, alongside account security and device controls.
+- Switch between English and Simplified Chinese from the translation menu. Highlight **Clear finished** on hover and keyboard focus.
+
 ## 0.3.0 · ImageFlow
 
 - Browse Gallery and Trash by year, month or day. The desktop sidebar and mobile date picker count matches across all pages in your browser’s time zone.

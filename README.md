@@ -21,12 +21,15 @@ Paste a screenshot, drop a batch of photos, or import a directory. Copy direct l
 
 - **One administrator.** Create your account in the browser. Optional authenticator codes, single-use recovery codes, and revocable sessions. No registration or anonymous uploads.
 - **Stable links.** Keep the original bytes and relative paths on import. Choose the public hostname and path prefix separately from the admin site.
-- **Upload and browse.** Keep originals or convert to JPEG, PNG, or WebP. Search by filename or direct link, filter by year, month or day, sort by date or size, and restore trashed images at the same URL.
+- **Uploads.** Keep originals or convert to JPEG, PNG, or WebP. Save a default format for this browser in **Settings**.
+- **Gallery.** Search by filename or direct link, filter by year, month or day, and sort by date or size. Move images to Trash in batches and restore them at the same URLs.
 - **English and Simplified Chinese.** Responsive layouts, dark mode, and no third-party scripts or fonts.
 
 **Direct links are public.** Anyone with an image URL can see the file. Originals retain metadata, including GPS coordinates. This is not a private photo vault.
 
 ## Quick start
+
+The screenshots show the development build. The 0.3.0 release below predates saved upload preferences and batch selection.
 
 You need Linux (amd64 or arm64) and Docker Compose v2. Use a new directory. The container runs as UID 10001 with a read-only root filesystem.
 
@@ -38,7 +41,7 @@ docker compose up -d --wait
 docker compose exec imageflow /imageflow setup-code
 ```
 
-Open **http://127.0.0.1:61022**, enter the one-time code, then choose a username and password. The code expires after 15 minutes. Running the last command again invalidates the previous code. There is no default account. You can enroll an authenticator now or later under **Security**.
+Open **http://127.0.0.1:61022**, enter the one-time code, then choose a username and password. The code expires after 15 minutes. Running the last command again invalidates the previous code. There is no default account. You can enroll an authenticator now or later under **Settings** (**Security** in 0.3.0).
 
 ![First-run setup](docs/setup.png)
 

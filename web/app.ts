@@ -22,7 +22,8 @@ const messages = {
   upload: ["上传", "Upload"],
   gallery: ["图库", "Gallery"],
   trash: ["回收站", "Trash"],
-  security: ["安全", "Security"],
+  settings: ["设置", "Settings"],
+  language: ["切换语言", "Change language"],
   light: ["切换浅色模式", "Switch to light mode"],
   dark: ["切换深色模式", "Switch to dark mode"],
   signOut: ["退出登录", "Sign out"],
@@ -62,7 +63,7 @@ const messages = {
   confirmPassword: ["确认密码", "Confirm password"],
   repeatPassword: ["再次输入密码", "Re-enter"],
   moreSecurity: ["为账户多加一道保护", "Protect your account"],
-  chooseInfo: ["启用两步验证后，在新设备登录时还需输入验证器生成的动态码。也可以稍后在「安全」中开启。", "Require a code from your authenticator app when signing in on a new device. You can also set this up later in Security."],
+  chooseInfo: ["启用两步验证后，在新设备登录时还需输入验证器生成的动态码。也可以稍后在「设置」中开启。", "Require a code from your authenticator app when signing in on a new device. You can also enable this later in Settings."],
   recommend: ["设置两步验证（推荐）", "Set up 2FA (recommended)"],
   skip: ["暂不开启，完成设置", "Finish without 2FA"],
   bind: ["绑定验证器", "Connect an authenticator"],
@@ -93,8 +94,7 @@ const messages = {
   format: ["输出格式", "Format"],
   original: ["原图", "Original"],
   quality: ["画质", "Quality"],
-  privacy: ["链接公开可访问，原图可能包含位置信息。", "Anyone with the link can view the image. Originals may include location data."],
-  publicLink: ["持有链接的任何人都能查看图片。", "Anyone with the link can view the image."],
+  locationData: ["原图可能包含位置信息。", "Originals may include location data."],
   history: ["上传记录", "Uploads"],
   clear: ["清除已完成", "Clear finished"],
   processing: ["处理中…", "Processing…"],
@@ -147,19 +147,32 @@ const messages = {
   nextPage: ["下一页", "Next"],
   prevImage: ["上一张", "Previous image"],
   nextImage: ["下一张", "Next image"],
+  select: ["选择", "Select"],
+  selectPage: ["全选本页", "Select page"],
+  selectedCount: ["已选 {0} 张", "{0} selected"],
+  trashMany: ["将 {0} 张图片移入回收站？", "Move {0} images to trash?"],
+  restoreMany: ["恢复 {0} 张图片？", "Restore {0} images?"],
+  purgeMany: ["永久删除 {0} 张图片？", "Permanently delete {0} images?"],
+  batchFailed: ["{1} 张图片中有 {0} 张未处理，请检查图片状态。", "{0} of {1} images could not be updated. Check the remaining images."],
   restore: ["恢复", "Restore"],
   purge: ["永久删除", "Delete permanently"],
   move: ["移入回收站", "Move to trash"],
   restoreImage: ["恢复图片", "Restore image"],
   trashInfo: ["原链接将失效，可在回收站中恢复。", "The link will stop working. You can restore this image from Trash."],
+  trashManyInfo: ["原链接将失效，可在回收站中恢复。", "The links will stop working. You can restore these images from Trash."],
   restoreInfo: ["恢复后原链接将可再次访问。", "The original link will work again."],
+  restoreManyInfo: ["恢复后原链接将可再次访问。", "The original links will work again."],
   purgeInfo: ["此操作无法撤销。", "This cannot be undone."],
   question: ["{0}？", "{0}?"],
   imageAction: ["「{0}」{1}", "“{0}” — {1}"],
-  trashed: ["移入回收站成功", "Image moved to trash"],
-  restored: ["恢复图片成功", "Image restored"],
-  purged: ["永久删除成功", "Image permanently deleted"],
-  // Security and devices
+  trashed: ["已移入回收站", "Moved to trash"],
+  restored: ["已恢复", "Restored"],
+  purged: ["已永久删除", "Permanently deleted"],
+  // Settings
+  defaultFormat: ["默认上传格式", "Default upload format"],
+  formatHelp: ["仅在此浏览器生效，上传时仍可临时更改。", "Saved in this browser. You can override it when uploading."],
+  formatSaved: ["默认格式已更新", "Default format updated"],
+  formatTemporary: ["无法保存偏好，仅在当前标签页生效。", "Storage unavailable. This change only applies to this tab."],
   accountSecurity: ["账户与安全", "Account security"],
   account: ["登录账户", "Account"],
   edit: ["修改账户", "Edit account"],
@@ -224,11 +237,11 @@ function translated<T extends HTMLElement>(node: T, key: Message, ...values: Val
   node.textContent = t(key, ...values);
   return node;
 }
-const language = $('#language');
+const languages = $<HTMLDetailsElement>('#languages');
+const languageOptions = languages.querySelectorAll('button');
 function renderLocale() {
   document.documentElement.lang = locale;
-  language.textContent = locale === 'zh-CN' ? 'EN' : '中文';
-  language.ariaLabel = language.title = locale === 'zh-CN' ? '切换到英语 (EN)' : 'Switch to Chinese (中文)';
+  for (const option of languageOptions) option.ariaPressed = String(option.lang === locale);
   for (const node of document.querySelectorAll<HTMLElement>('[data-i18n], [data-label], [data-title], [data-placeholder], [data-alt]')) {
     const { i18n, label, title, placeholder, alt } = node.dataset;
     const values = params.get(node) ?? [];
@@ -377,7 +390,7 @@ async function start() {
     navigate();
   } else {
     view = '';
-    for (const node of document.querySelectorAll<HTMLElement>('#home, #library, #security')) node.hidden = true;
+    for (const node of document.querySelectorAll<HTMLElement>('#home, #library, #settings')) node.hidden = true;
     $('#otp').hidden = $('#trust').hidden = true;
     $<HTMLInputElement>('#otp input').required = false;
     translated($('button', login), 'signIn');
@@ -476,7 +489,7 @@ $('#recovery-done').onclick = () => {
   recovery.close();
   $('#recovery-codes').replaceChildren();
   $('#copy-recovery').onclick = $('#download-recovery').onclick = null;
-  (view === 'security' ? toggleTotp : $('#choose')).focus();
+  (view === 'settings' ? toggleTotp : $('#choose')).focus();
 };
 
 // The first step is local. Only the explicit skip or verify action creates an account.
@@ -645,20 +658,32 @@ function cancelListing() {
   listing = undefined;
 }
 const preview = $<HTMLDialogElement>('#preview');
+preview.onclick = event => {
+  if (event.target === preview) return preview.close();
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement) || !img.naturalWidth) return;
+  // object-fit: contain leaves the letterbox inside the image's hit area.
+  const { left, top, width, height } = img.getBoundingClientRect();
+  const scale = Math.min(width / img.naturalWidth, height / img.naturalHeight);
+  if (Math.abs(event.clientX - left - width / 2) > img.naturalWidth * scale / 2 ||
+      Math.abs(event.clientY - top - height / 2) > img.naturalHeight * scale / 2) preview.close();
+};
 function navigate() {
   if (!session?.authenticated) return;
   hideNotice();
   preview.close();
   if (!submit.disabled) modal.close();
   cancelListing();
+  setSelection();
+  if (location.hash === '#security') history.replaceState(null, '', '#settings');
   const [path, page] = location.hash.slice(1).split('/');
   dateSheet.close();
   if (path !== view || !page) overview = undefined;
-  view = ['gallery', 'trash', 'security'].includes(path) ? path : 'home';
+  view = ['gallery', 'trash', 'settings'].includes(path) ? path : 'home';
   const library = view === 'gallery' || view === 'trash';
   $('#home').hidden = view !== 'home';
   $('#library').hidden = !library;
-  $('#security').hidden = view !== 'security';
+  $('#settings').hidden = view !== 'settings';
   for (const link of document.querySelectorAll<HTMLAnchorElement>('nav a')) {
     if (link.hash === '#' + view) {
       link.setAttribute('aria-current', 'page');
@@ -669,7 +694,7 @@ function navigate() {
     restoreFilters();
     void loadImages(/^\d{1,8}$/.test(page) ? Math.max(1, Number(page)) : 1);
   }
-  if (view === 'security') loadDevices();
+  if (view === 'settings') loadDevices();
   window.scrollTo(0, 0);
 }
 function go(hash: string) {
@@ -691,13 +716,30 @@ const drop = $('#drop');
 const queue = $('#queue');
 const quality = $<HTMLInputElement>('#quality');
 const format = () => $<HTMLInputElement>('[name=format]:checked').value;
+const defaultFormat = $<HTMLSelectElement>('#default-format');
 function updateFormat() {
-  translated($('#privacy'), format() === 'original' ? 'privacy' : 'publicLink');
+  $('#privacy').hidden = format() !== 'original';
   $('#quality-line').hidden = !['webp', 'jpeg'].includes(format());
   $('output').textContent = quality.value;
 }
+function applyDefault(value: string | null) {
+  const formats = [...document.querySelectorAll<HTMLInputElement>('[name=format]')];
+  const input = formats.find(item => item.value === value) ?? formats[0];
+  input.checked = true;
+  defaultFormat.value = input.value;
+  updateFormat();
+}
 $('.segments').onchange = quality.oninput = updateFormat;
-updateFormat();
+let savedFormat: string | null = null;
+try { savedFormat = localStorage.getItem('defaultFormat'); } catch { /* storage blocked */ }
+applyDefault(savedFormat);
+defaultFormat.onchange = () => {
+  applyDefault(defaultFormat.value);
+  try {
+    localStorage.setItem('defaultFormat', defaultFormat.value);
+    toast(t('formatSaved'));
+  } catch { toast(t('formatTemporary')); }
+};
 if (/Mac|iPhone|iPad/.test(navigator.platform)) $('#shortcut').textContent = '⌘ + V';
 drop.onclick = event => { if (event.target !== picker) picker.click(); };
 picker.onchange = () => {
@@ -726,12 +768,12 @@ function uploadResults() {
   // Completion order can differ from the order the user sees.
   return [...queue.children].flatMap(row => completed.get(row) ?? []);
 }
-function closeBatchCopy() {
-  batchCopy.open = false;
-  $('summary', batchCopy).focus({ preventScroll: true });
+function closeMenu(menu: HTMLDetailsElement) {
+  menu.open = false;
+  $('summary', menu).focus({ preventScroll: true });
 }
 function copyUploads(markdown: boolean) {
-  closeBatchCopy();
+  closeMenu(batchCopy);
   const lines = uploadResults().map(image => linkText(image, markdown));
   if (lines.length) void copy(lines.join('\n'));
 }
@@ -745,13 +787,22 @@ batchCopy.ontoggle = () => {
   const needed = $('.copy-options', batchCopy).offsetHeight + $('#nav').offsetHeight + 8;
   batchCopy.classList.toggle('above', room < needed && room < anchor.top);
 };
-batchCopy.onkeydown = event => {
-  if (event.key === 'Escape') closeBatchCopy();
-};
-for (const event of ['click', 'focusin']) {
-  document.addEventListener(event, e => {
-    if (batchCopy.open && !batchCopy.contains(e.target as Node)) batchCopy.open = false;
-  });
+for (const menu of [batchCopy, languages]) {
+  menu.onkeydown = event => {
+    if (!menu.open) return;
+    if (event.key === 'Escape') closeMenu(menu);
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const buttons = [...menu.querySelectorAll('button')];
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next = event.key === 'ArrowDown' ? index + 1 : index <= 0 ? buttons.length - 1 : index - 1;
+    buttons[next % buttons.length].focus();
+  };
+  for (const event of ['click', 'focusin']) {
+    document.addEventListener(event, e => {
+      if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
+    });
+  }
 }
 function updateQueue() {
   const count = queue.childElementCount;
@@ -886,6 +937,42 @@ const galleryFilters = { ...defaultFilters };
 const trashFilters = { ...defaultFilters };
 const currentFilters = () => view === 'trash' ? trashFilters : galleryFilters;
 let currentPage = 1;
+
+const selectImages = $<HTMLButtonElement>('#select-images');
+const selectPage = $<HTMLInputElement>('#select-page');
+const selectionBar = $('#selection');
+let pageImages: Picture[] = [];
+let selected: Set<number> | undefined;
+
+function setSelection(ids?: Set<number>) {
+  if (!ids && !selected) return;
+  selected = ids;
+  selectionBar.hidden = !ids;
+  selectImages.ariaExpanded = String(!!ids);
+  translated(selectImages, ids ? 'cancel' : 'select');
+  groups.querySelectorAll<HTMLButtonElement>('.tile').forEach((tile, i) => {
+    tile.ariaPressed = ids ? String(ids.has(pageImages[i].id)) : null;
+  });
+  if (!ids) return;
+  selectPage.checked = ids.size === pageImages.length;
+  selectPage.indeterminate = ids.size > 0 && !selectPage.checked;
+  translated($('#selection-count'), 'selectedCount', ids.size);
+  $('#bulk-trash').hidden = view === 'trash';
+  $('#bulk-restore').hidden = $('#bulk-purge').hidden = view !== 'trash';
+  for (const action of selectionBar.querySelectorAll('button')) action.disabled = !ids.size;
+}
+selectImages.onclick = () => setSelection(selected ? undefined : new Set());
+selectPage.onchange = () => setSelection(new Set(selectPage.checked ? pageImages.map(image => image.id) : []));
+$('#library').addEventListener('keydown', event => {
+  if (event.key === 'Escape' && selected) {
+    event.preventDefault();
+    setSelection();
+    selectImages.focus();
+  }
+});
+for (const action of ['trash', 'restore', 'purge'] as const) {
+  $(`#bulk-${action}`).onclick = () => changeImages(pageImages.filter(image => selected?.has(image.id)), action);
+}
 
 const datePanel = $('#date-panel');
 const dateSheet = $<HTMLDialogElement>('#date-sheet');
@@ -1044,6 +1131,8 @@ filters.onclick = () => {
 function filterImages(debounce = false) {
   if (view !== 'gallery' && view !== 'trash') return;
   cancelListing();
+  setSelection();
+  selectImages.disabled = true;
   const state = currentFilters();
   state.query = search.value;
   state.sort = sort.value;
@@ -1079,7 +1168,7 @@ function clearSearch() {
 
 function refreshLibrary() {
   overview = undefined;
-  void loadImages(currentPage);
+  void loadImages(currentPage, true);
 }
 
 // Group each page in local time; a mutation can remove the last page.
@@ -1093,11 +1182,12 @@ async function loadImages(page: number, keepResults = false) {
   const bySize = sort.value === 'largest' || sort.value === 'smallest';
   const { period } = currentFilters();
   const filtered = !!period || sort.value !== 'newest';
-  syncDates();
+  if (!keepResults || overview) syncDates();
   filters.classList.toggle('active', filtered);
   $('#reset-filters').hidden = !filtered;
   $('#library h1').textContent = trash ? t('trash') : t('gallery');
-  $('#total').textContent = '';
+  if (!keepResults) $('#total').textContent = '';
+  selectImages.disabled = selectionBar.inert = true;
   groups.inert = keepResults;
   groups.ariaBusy = 'true';
   pages.inert = false;
@@ -1123,13 +1213,17 @@ async function loadImages(page: number, keepResults = false) {
     }
     const last = Math.max(1, Math.ceil(result.total / 60));
     if (page > last) {
+      setSelection();
       history.replaceState(null, '', `#${view}/${last}`);
       return void loadImages(last);
     }
+    pageImages = result.items;
+    selectImages.disabled = !pageImages.length;
     $('#total').textContent = imageCount(result.total);
     groups.replaceChildren();
     groups.classList.toggle('captions', !!query || bySize);
     if (!result.total) {
+      setSelection();
       const dateEmpty = period.length === 7 ? 'emptyMonth' : 'emptyPeriod';
       const empty = el('div', 'placeholder', t(query ? 'noMatches' : period ? dateEmpty : trash ? 'emptyTrash' : 'emptyGallery'));
       empty.prepend(icon(period ? 'calendar' : trash ? 'bin' : 'photos'));
@@ -1154,16 +1248,24 @@ async function loadImages(page: number, keepResults = false) {
         }
         groups.append(grid);
       }
-      const tile = button('', () => openPreview(result.items, index, trash), '', 'tile');
+      const tile = button('', () => {
+        if (!selected) return openPreview(result.items, index, trash);
+        if (!selected.delete(image.id)) selected.add(image.id);
+        setSelection(selected);
+      }, '', 'tile');
       const img = el('img');
       img.alt = '';
       img.loading = 'lazy';
       img.src = image.thumb;
       const caption = el('span', '', image.name);
       if (bySize) caption.append(el('small', '', size(image.size)));
-      tile.append(img, caption);
+      tile.append(img, caption, icon('tick'));
       grid.append(tile);
     });
+    if (selected) {
+      // A background upload or a change in another tab can shift the page boundary.
+      setSelection(new Set(pageImages.map(image => image.id).filter(id => selected!.has(id))));
+    }
     if (last > 1) {
       const prev = button('prev', () => go(`#${view}/${page - 1}`));
       const next = button('nextPage', () => go(`#${view}/${page + 1}`));
@@ -1172,10 +1274,13 @@ async function loadImages(page: number, keepResults = false) {
       pages.append(prev, `${page} / ${last}`, next);
     }
   } catch (err) {
-    if (!signal.aborted) retry(groups, err, () => loadImages(page));
+    if (!signal.aborted) {
+      setSelection();
+      retry(groups, err, () => loadImages(page));
+    }
   } finally {
     if (!signal.aborted) {
-      groups.inert = false;
+      selectionBar.inert = groups.inert = false;
       groups.ariaBusy = 'false';
     }
   }
@@ -1194,10 +1299,10 @@ function openPreview(images: Picture[], index: number, trash: boolean) {
     $('small', preview).textContent = `${metadata(image)} · ${date(image.created, true)}`;
     const actions = $('.actions', preview);
     if (trash) actions.replaceChildren(
-      button('restore', () => changeImage(image, 'restore'), 'undo'),
-      button('purge', () => changeImage(image, 'purge'), 'bin', 'danger'));
+      button('restore', () => changeImages([image], 'restore'), 'undo'),
+      button('purge', () => changeImages([image], 'purge'), 'bin', 'danger'));
     else actions.replaceChildren(...copyActions(image),
-      button('move', () => changeImage(image, 'trash'), 'bin', 'danger'));
+      button('move', () => changeImages([image], 'trash'), 'bin', 'danger'));
   };
   prev.onclick = () => render(index - 1);
   next.onclick = () => render(index + 1);
@@ -1206,6 +1311,7 @@ function openPreview(images: Picture[], index: number, trash: boolean) {
     if (event.key === 'ArrowRight') render(index + 1);
   };
   preview.onclose = () => {
+    if (preview.open) return;
     $('img', preview).removeAttribute('src');
     $('.actions', preview).replaceChildren();
     prev.onclick = next.onclick = preview.onkeydown = null;
@@ -1213,24 +1319,31 @@ function openPreview(images: Picture[], index: number, trash: boolean) {
   render(index);
   preview.showModal();
 }
-function changeImage(image: Picture, command: 'trash' | 'restore' | 'purge') {
-  const [action, description] = {
-    trash: [t('move'), t('trashInfo')],
-    restore: [t('restoreImage'), t('restoreInfo')],
-    purge: [t('purge'), t('purgeInfo')],
-  }[command];
-  ask({ title: t('question', action), message: t('imageAction', image.name, description), action, danger: command !== 'restore',
+function changeImages(images: Picture[], command: 'trash' | 'restore' | 'purge') {
+  if (!images.length) return;
+  const ids = images.map(image => image.id);
+  const many = ids.length > 1;
+  const { action, info, title, done } = ({
+    trash: { action: 'move', info: many ? 'trashManyInfo' : 'trashInfo', title: 'trashMany', done: 'trashed' },
+    restore: { action: many ? 'restore' : 'restoreImage', info: many ? 'restoreManyInfo' : 'restoreInfo', title: 'restoreMany', done: 'restored' },
+    purge: { action: 'purge', info: 'purgeInfo', title: 'purgeMany', done: 'purged' },
+  } as const)[command];
+  ask({ title: many ? t(title, ids.length) : t('question', t(action)), action: t(action), danger: command !== 'restore',
+    message: many ? t(info) : t('imageAction', images[0].name, t(info)),
     run: async () => {
-      await api(command, { id: image.id });
+      const { failed = [] } = await api<{ failed?: number[] }>(command, many ? { ids } : { id: ids[0] });
       preview.close();
+      if (selected) setSelection(failed.length ? new Set(failed) : undefined);
       if (command === 'trash') {
+        const moved = new Set(ids.filter(id => !failed.includes(id)));
         for (const row of queue.querySelectorAll('.done')) {
-          if (completed.get(row)?.id === image.id) row.remove();
+          const image = completed.get(row);
+          if (image && moved.has(image.id)) row.remove();
         }
         updateQueue();
       }
       if (view === 'gallery' || view === 'trash') refreshLibrary();
-      toast(t(({ trash: 'trashed', restore: 'restored', purge: 'purged' } as const)[command]));
+      toast(failed.length ? t('batchFailed', failed.length, ids.length) : t(done));
     },
   });
 }
@@ -1368,8 +1481,10 @@ $('#revoke-all').onclick = () => ask({
   run: async fields => { await api('revoke-all', Object.fromEntries(fields)); location.replace('/'); },
 });
 // Switch in place, preserving credentials, enrollment, uploads and the current filter.
-language.onclick = () => {
-  locale = locale === 'zh-CN' ? 'en' : 'zh-CN';
+for (const option of languageOptions) option.onclick = () => {
+  closeMenu(languages);
+  if (option.lang === locale || (option.lang !== 'en' && option.lang !== 'zh-CN')) return;
+  locale = option.lang;
   try { localStorage.setItem('language', locale); } catch { /* Session only. */ }
   renderLocale();
   setTheme(document.documentElement.dataset.theme === 'dark');
@@ -1379,6 +1494,6 @@ language.onclick = () => {
   const title = session.authenticated ? $('nav [aria-current]').textContent : t(session.setupRequired ? 'setup' : 'signIn');
   document.title = title + ' · ImageFlow';
   if (view === 'gallery' || view === 'trash') refreshLibrary();
-  if (view === 'security') loadDevices();
+  if (view === 'settings') loadDevices();
 };
 start();

@@ -62,7 +62,7 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
       await page.click('#setup-skip');
       await page.waitForSelector('#choose');
       await shot('upload');
-      await page.click('[href="#security"]');
+      await page.click('[href="#settings"]');
       await page.click('#toggle-totp');
       await page.fill('#fields [name=password]',password);
       await page.click('#submit');
@@ -88,7 +88,7 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     await page.click('#logout');
     await page.check('#fields [name=forget]');
     await page.click('#prompt .close');
-    await page.click('[href="#security"]');
+    await page.click('[href="#settings"]');
     await page.waitForSelector('#codes-left');
     assert.match(await page.textContent('#codes-left'), /7/);
     await shot('security');
@@ -102,8 +102,13 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     assert.ok(replacement.every(code => !recovery.includes(code)));
     await page.click('#recovery-done');
     await page.waitForSelector('#codes-left:text("8")');
+    await page.selectOption('#default-format', 'webp');
     await page.click('nav [href="#home"]');
-    await page.click('[value=webp]');
+    assert.equal(await page.inputValue('[name=format]:checked'), 'webp');
+    await page.click('#home [value=original]');
+    await page.reload();
+    await page.waitForSelector('#choose');
+    assert.equal(await page.inputValue('[name=format]:checked'), 'webp');
     const res = page.waitForResponse(r=>r.url()===base+'/api/upload');
     const file = name => ({name, mimeType:'image/png', buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')});
     await page.setInputFiles('#files',file('sample.png'));
@@ -111,6 +116,8 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     assert.match(item.url,/\.webp$/);
     await page.waitForSelector('#queue .thumb');
     assert.equal(await page.isVisible('#batch-copy'),false);
+    await page.click('#clear');
+    assert.equal(await page.isVisible('#uploads'),false);
     assert.equal((await fetch(item.url)).headers.get('content-type'),'image/webp');
     assert.equal((await fetch(base+item.thumb)).status,401);
     assert.equal((await fetch(base+'/api/preview/'+item.id)).status,401);
@@ -163,9 +170,35 @@ for (const locale of ['en-US', 'zh-CN']) test(`${locale}: first-run setup, TOTP,
     await page.click('#batch-copy summary');
     await page.click('#copy-markdown');
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()), `![first.png](<${links[0]}>)\n![海边\\[2\\].png](<${links[1]}>)`);
-    await page.click('#clear');
+    const batch = async action => {
+      await page.click(`[href="#${action === 'trash' ? 'gallery' : 'trash'}"]`);
+      if (action === 'trash') await page.fill('#search', '');
+      await page.waitForSelector('#groups[aria-busy=false] .tile');
+      await page.click('#select-images');
+      await page.check('#select-page');
+      if (action === 'trash') await page.locator('.tile').filter({ hasText: 'sample.png' }).click();
+      assert.equal(await page.locator('.tile[aria-pressed=true]').count(), 2);
+      await page.click(`#bulk-${action}`);
+      assert.match(await page.textContent('#question'), /2/);
+      if (action === 'purge') {
+        await page.click('#prompt .close');
+        assert.equal(await page.locator('.tile[aria-pressed=true]').count(), 2);
+        await page.click('#bulk-purge');
+      }
+      await page.click('#submit');
+      await page.waitForSelector('#prompt', { state: 'hidden' });
+      await page.waitForSelector('#groups[aria-busy=false]');
+      assert.equal(await page.isVisible('#selection'), false);
+      assert.equal((await fetch(item.url)).status, 200);
+      for (const url of links) assert.equal((await fetch(url)).status, action === 'restore' ? 200 : 404);
+    };
+    await batch('trash');
+    await page.click('nav [href="#home"]');
     assert.equal(await page.isVisible('#uploads'),false);
-    assert.equal((await fetch(links[0])).status,200);
+    await batch('restore');
+    await batch('trash');
+    await batch('purge');
+    assert.equal((await (await page.request.get(base+'/api/images?trash=1')).json()).total, 0);
     await page.click('#logout');
     await page.click('#submit');
     await page.waitForSelector('#login');
