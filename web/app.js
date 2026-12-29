@@ -211,7 +211,10 @@ function initialLocale() {
 let locale = initialLocale();
 function t(key, ...values) {
     const text = messages[key][locale === 'zh-CN' ? 0 : 1];
-    return text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)]));
+    return text.replace(/\{(\d+)\}/g, (_, index) => {
+        const value = values[Number(index)];
+        return typeof value === 'function' ? value() : String(value);
+    });
 }
 // Keep values on their own nodes: filenames, secrets and server errors are never translated.
 const params = new WeakMap();
@@ -1532,7 +1535,7 @@ toggleTotp.onclick = () => {
 };
 async function loadDevices() {
     const container = $('#devices');
-    const loading = el('div', 'placeholder', t('loading'));
+    const loading = translated(el('div', 'placeholder'), 'loading');
     container.replaceChildren(loading);
     const left = $('#codes-left');
     left.hidden = true;
@@ -1546,7 +1549,7 @@ async function loadDevices() {
             left.classList.toggle('low', recoveryRemaining <= 2);
             left.hidden = false;
         }
-        container.replaceChildren(...(items.length ? items.map(deviceRow) : [el('div', 'placeholder', t('noDevices'))]));
+        container.replaceChildren(...(items.length ? items.map(deviceRow) : [translated(el('div', 'placeholder'), 'noDevices')]));
     }
     catch (err) {
         if (loading.isConnected)
@@ -1562,23 +1565,26 @@ function browserName(agent) {
     return `${browser} · ${platform === 'Macintosh' ? 'macOS' : platform}`;
 }
 function deviceRow(device) {
-    const kind = device.kind === 'device' ? t('trusted') : t('session');
     const current = device.current && device.kind === 'session';
-    const title = `${kind}${device.current ? t('current') : ''}`;
+    const title = el('strong');
+    title.append(translated(el('span'), device.kind === 'device' ? 'trusted' : 'session'));
+    if (device.current)
+        title.append(translated(el('span'), 'current'));
     const row = el('div', 'row');
     const mobile = /iPhone|iPad|Android/.test(device.agent);
     const glyph = el('span', 'row-icon');
     glyph.ariaHidden = 'true';
     glyph.append(icon(mobile ? 'phone' : 'laptop'));
     const info = el('div', 'details');
-    info.append(el('strong', '', title));
+    info.append(title);
     const browser = browserName(device.agent);
-    const detail = t('expiry', browser, date(device.expires, true));
-    if (browser === device.agent)
-        info.append(el('small', '', detail));
+    const abbreviated = browser !== device.agent;
+    const detail = translated(el(abbreviated ? 'summary' : 'small'), 'expiry', browser, () => date(device.expires, true));
+    if (!abbreviated)
+        info.append(detail);
     else {
         const disclosure = el('details');
-        disclosure.append(el('summary', '', detail), el('small', '', device.agent));
+        disclosure.append(detail, el('small', '', device.agent));
         info.append(disclosure);
     }
     row.append(glyph, info, button('revoke', () => ask({
@@ -1620,7 +1626,5 @@ for (const option of languageOptions)
         document.title = title + ' · ImageFlow';
         if (view === 'gallery' || view === 'trash')
             refreshLibrary();
-        if (view === 'settings')
-            loadDevices();
     };
 start();

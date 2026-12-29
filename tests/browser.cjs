@@ -30,7 +30,7 @@ async function exercise(locale) {
     let authenticated = false, setupRequired = true, totp = false, id = 0, generation = 0;
     let user = 'admin', password = 'test password 123';
     const uploads = [], devices = [
-      { id: 1, kind: 'session', agent: 'Chromium', current: true, expires: 2000000000 },
+      { id: 1, kind: 'session', agent: 'Mozilla/5.0 (Linux) Chrome/123.0', current: true, expires: 2000000000 },
       { id: 2, kind: 'device', agent: 'Phone', current: false, expires: 2000000000 },
     ];
     const images = [], trash = [];
@@ -216,6 +216,16 @@ async function exercise(locale) {
     await page.reload();
     await page.waitForSelector('#devices .row');
     assert.ok(page.url().endsWith('#settings'));
+    await click('#devices summary');
+    const expiry = await page.textContent('#devices summary');
+    await changeLanguage();
+    await page.waitForSelector('#devices .row');
+    assert.equal(await page.textContent('#devices .row:first-child strong'), text('Session · Current', '登录会话 · 当前'));
+    assert.notEqual(await page.textContent('#devices summary'), expiry);
+    assert.ok(await page.isVisible('#devices details[open] small'));
+    await changeLanguage();
+    assert.equal(await page.textContent('#devices summary'), expiry);
+    assert.equal(await page.textContent('#devices details[open] small'), devices[0].agent);
     assert.equal(await page.inputValue('#default-format'), 'original');
     await page.selectOption('#default-format', 'webp');
     await click('nav [href="#home"]');
