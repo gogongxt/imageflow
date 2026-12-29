@@ -29,19 +29,17 @@ Paste a screenshot, drop a batch of photos, or import a directory. Copy direct l
 
 ## Quick start
 
-The screenshots show the development build. The 0.3.0 release below predates saved upload preferences and batch selection.
-
 You need Linux (amd64 or arm64) and Docker Compose v2. Use a new directory. The container runs as UID 10001 with a read-only root filesystem.
 
 ```sh
 mkdir imageflow && cd imageflow
-curl -fLO https://github.com/gogongxt/imageflow/releases/download/v0.3.0/compose.yaml
+curl -fLO https://github.com/gogongxt/imageflow/releases/download/v0.3.1/compose.yaml
 sudo install -d -m 700 -o 10001 -g 10001 data
 docker compose up -d --wait
 docker compose exec imageflow /imageflow setup-code
 ```
 
-Open **http://127.0.0.1:61022**, enter the one-time code, then choose a username and password. The code expires after 15 minutes. Running the last command again invalidates the previous code. There is no default account. You can enroll an authenticator now or later under **Settings** (**Security** in 0.3.0).
+Open **http://127.0.0.1:61022**, enter the one-time code, then choose a username and password. The code expires after 15 minutes. Running the last command again invalidates the previous code. There is no default account. You can enroll an authenticator now or later under **Settings → Account security**.
 
 ![First-run setup](docs/setup.png)
 

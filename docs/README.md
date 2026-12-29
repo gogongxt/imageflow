@@ -10,15 +10,13 @@ ImageFlow hosts images for your blog, notes, or website. One account manages the
 
 ![Upload a batch or paste a screenshot](upload.png)
 
-This guide shows the development build. In the 0.3.0 release below, account controls are under **Security** instead of **Settings**, and saved format preferences and batch selection are not yet available.
-
 ## Start the server
 
 Use Docker Compose v2 on Linux amd64 or arm64. Start in a new directory and keep the data on a local disk. ImageFlow runs as an unprivileged user, so the data directory must be writable by UID 10001.
 
 ```sh
 mkdir imageflow && cd imageflow
-curl -fLO https://github.com/gogongxt/imageflow/releases/download/v0.3.0/compose.yaml
+curl -fLO https://github.com/gogongxt/imageflow/releases/download/v0.3.1/compose.yaml
 sudo install -d -m 700 -o 10001 -g 10001 data
 docker compose up -d --wait
 docker compose exec imageflow /imageflow setup-code
@@ -37,7 +35,7 @@ ssh -N -L 61022:127.0.0.1:61022 user@server
 ![Create the administrator account](setup.png)
 
 1. Paste the setup code. Choose a username and a strong, unique password.
-2. Scan the QR code with an authenticator, or skip this step and enable it later under **Settings** in [Account security](account.md). We recommend two-factor authentication on public deployments.
+2. Scan the QR code with an authenticator, or skip this step and enable it later under [Settings → Account security](account.md). We recommend two-factor authentication on public deployments.
 3. If you enabled two-factor authentication, store the eight recovery codes offline. Each works only once.
 
 You're now signed in. Registration closes as soon as the account exists. Before sharing links, [configure HTTPS and a public image origin](operations.md). Otherwise the URLs you copy will point to your own loopback address.

@@ -51,7 +51,7 @@ Download `SHA256SUMS`, `SHA256SUMS.sigstore.json`, and the required assets from 
 
 ```sh
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity https://github.com/gogongxt/imageflow/.github/workflows/ci.yml@refs/tags/v0.3.0 \
+  --certificate-identity https://github.com/gogongxt/imageflow/.github/workflows/ci.yml@refs/tags/v0.3.1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 ```

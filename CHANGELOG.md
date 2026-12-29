@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 · ImageFlow
 
 - Select images on the current page to move them to Trash, restore them, or permanently delete them from Trash.
 - Keep the gallery width stable when switching dates. Click outside a preview or in the blank margins around the image to close it.
 - Choose a default upload format for this browser in **Settings**, alongside account security and device controls.
 - Switch between English and Simplified Chinese from the translation menu. Highlight **Clear finished** on hover and keyboard focus.
+- **Upgrade from 0.3.0:** [Back up your data](docs/backup.md), set `IMAGEFLOW_IMAGE=ghcr.io/gogongxt/imageflow:0.3.1` in `.env`, then run `docker compose pull && docker compose up -d --wait`. No database migration is required. Existing `#security` bookmarks open **Settings**.
 
 ## 0.3.0 · ImageFlow
 
